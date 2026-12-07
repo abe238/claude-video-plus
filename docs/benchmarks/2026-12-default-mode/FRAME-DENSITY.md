@@ -179,6 +179,47 @@ near the card: 2.86 frames per minute over 22 minutes misses a 2-second card,
 detection problem**, which is a cheaper lead than any of the three visual
 detectors this series has tried and rejected.
 
+## The density lead, closed with a number
+
+The 4-minute cut suggested Q1 was a density problem. Followed up and it is not
+reachable that way.
+
+Raising the budget on the full 22-minute video does nothing. Measured:
+
+| run | selector | candidates | frames kept |
+|---|---|---|---|
+| default | scene | 70 | 63 |
+| `--max-frames 94` | scene | 68 | 60 |
+
+The budget was never the binding constraint. **Candidate supply is.** The scene
+selector produced 70 candidates over 1321 seconds, one per 19 seconds, and the
+v2 coverage floor only guarantees one per
+`max(V2_FLOOR_INTERVAL_SECONDS, duration / (V2_FLOOR_CAP_SHARE * budget))`,
+which on this video is `max(30, 1321 / 30)` = **44 seconds**
+(`frames.py:63-64, 1036-1045`).
+
+A chapter card is on screen for about 2 to 3 seconds. Guaranteeing one lands
+inside it needs roughly 440 candidates on a 22-minute video against the 70
+there are now, and the reader would still only see the 100 the cap allows. The
+4-minute cut succeeded because the same selector fell back to uniform sampling
+at roughly 3-second granularity over a fifth of the duration, not because any
+budget was raised.
+
+**So brief on-screen events cannot be caught by raising density at any token
+budget worth paying.** That is the argument for detection rather than sampling,
+and it means the rejected detector in `INTERSTITIAL-PROBE.md` was aimed at the
+right problem with the wrong instrument.
+
+## Chapter metadata as a seek hint: also dead
+
+Both council reviewers proposed using `info.json["chapters"]` timestamps as
+cheap candidate windows, since the titles are known to be untrustworthy.
+Checked on `ZW6d_2rwcdk`: 21 published chapters against the 7 observed cards,
+and **no card falls within 12 seconds of any chapter start**. The nearest is 22
+seconds away and most are 25 to 100 seconds off. The uploader's chapter list is
+unusable on this video on both axes, titles and timing, so it cannot even serve
+as an untrusted seek hint.
+
 ## What would have to be settled before shipping
 
 1. ~~A blind re-grade of the four affected videos under the cap.~~ **Done,
