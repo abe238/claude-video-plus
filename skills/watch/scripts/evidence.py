@@ -61,7 +61,11 @@ TEXT_FRAME_WIDTH = 1024
 # numeric-guard: a span the question's numbers point at, which is where tables,
 # prices and leaderboards live. deictic-cue: the speaker pointed at something
 # and never named it, so the pixels carry the answer.
-TEXT_BEARING_REASONS = frozenset({"numeric-guard", "deictic-cue"})
+TEXT_BEARING_REASONS = frozenset({"numeric-guard", "deictic-cue", "question-peak"})
+# How many question-peak frames to place. Each is a text frame costing 4 budget
+# slots, so this is deliberately small: the point is to land ON the moment the
+# question is about, not to blanket the video.
+QUESTION_PEAK_FRAMES = 2
 # Image tokens scale with pixel COUNT, so doubling the width costs 4x, not 2x.
 # fit_frame_budget counts frames, not pixels, so a text frame spends 4 of its
 # slots. Without this the reader token cap silently overruns the moment a
@@ -450,6 +454,24 @@ def _targeted(question: str, segments: list[dict], chapters: list[dict],
                   evidence, blocks, pad=1)
 
     frame_specs: list[tuple] = []
+    # Question-peak frames, placed FIRST so they survive the dedupe and the cap.
+    # Measured 2026-12: chapter-start anchors put frames at the top of a chapter
+    # while the thing the question asks about sits in its middle. The leaderboard
+    # question selected the right chapter (21:05-25:43) and still got no frame of
+    # the leaderboard, because the anchor fires at 21:15 and the slide is at
+    # 22:30. The span scores that chose the chapter already know where inside it
+    # the question is answered, so put a frame there.
+    peak_by_ch: dict[int, tuple[float, dict]] = {}
+    for sp, sc in zip(spans, scores):
+        if sp["chapter"] not in selected_set or sc <= 0:
+            continue
+        best = peak_by_ch.get(sp["chapter"])
+        if best is None or sc > best[0]:
+            peak_by_ch[sp["chapter"]] = (sc, sp)
+    for cid, (_sc, sp) in sorted(peak_by_ch.items(),
+                                 key=lambda kv: -kv[1][0])[:QUESTION_PEAK_FRAMES]:
+        frame_specs.append(((sp["start"] + sp["end"]) / 2, "question-peak",
+                            chapters[cid]["title"]))
     for cid in sorted(selected, key=lambda c: chapters[c]["start"]):
         ch = chapters[cid]
         frame_specs.append((_chapter_anchor(ch, duration), "chapter-start", ch["title"]))

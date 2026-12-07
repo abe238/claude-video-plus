@@ -2,6 +2,34 @@
 
 All notable changes to `/watch` are documented here.
 
+## [1.7.0] — 2026-12-07
+
+Evidence mode now puts frames where the question is answered, not only at
+chapter starts. **Measured: screen-evidence accuracy doubled, 1 of 6 to 2 of 6,
+at no extra cost** (65,367 vs 63,862 reader tokens over six questions, inside
+the measured 7% run-to-run noise). A transcript-only tool scores 0 of 6 on the
+same questions.
+
+### Added
+- **Question-peak frames.** The span scores that choose WHICH chapter to read
+  already know WHERE inside it the question is answered, so evidence mode now
+  places a frame at the top-scoring span of the two best chapters, as text
+  frames at 1024px. Chapter-start anchors alone were missing the evidence: the
+  leaderboard question selected the right chapter (21:05-25:43) and still got
+  no frame of the leaderboard, because the anchor fires at 21:15 and the slide
+  is at 22:30. With the peak frame the same question now answers correctly with
+  the exact value read off the slide.
+
+### Honest limits
+Four of six still abstain, and the pattern is legible: question-peak aims using
+the words in the transcript, so it lands when the question's terms are spoken
+near the visual and misses when they are not. A port number in an address bar,
+a README line, and a card at 30:00 were all missed because nothing spoken near
+them matches the question. Lexical scoring cannot aim at pixels it has no words
+for; closing those needs a visual signal, which is not in this release.
+
+Zero hallucinations across every graded run in this series.
+
 ## [1.6.1] — 2026-12-07
 
 Evidence mode now extracts text-bearing frames large enough to read, and says

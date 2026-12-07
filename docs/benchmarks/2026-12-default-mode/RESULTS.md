@@ -158,6 +158,43 @@ re-run with `--timestamps <MM:SS> --resolution 1024` on the moment it finds.
 That is a two-step path to a correct answer rather than a one-step path to a
 confident wrong one.
 
+## Question-peak placement: the first change that moved the score
+
+v1.7.0 places a frame at the top-scoring span of the two best chapters, as a
+text frame at 1024px, instead of relying on chapter-start anchors alone.
+
+| build | factual | fully correct | abstained | hallucinated | cost over 6 questions |
+|---|---|---|---|---|---|
+| baseline, transcript-only | 0/12 | 0/6 | 6 | 0 | n/a, zero frames |
+| v1.6.0, 512px frames | 2/12 | 1/6 | 5 | 0 | 64,900 |
+| v1.6.1, text frames at 1024 | 2/12 | 1/6 | 5 | 0 | 63,862 |
+| **v1.7.0, question-peak** | **4/12** | **2/6** | 4 | 0 | 65,367 |
+
+The cost spread across all three builds is 2.4%, inside the measured 7%
+run-to-run variance, so the accuracy came free.
+
+What changed on the question that flipped: the leaderboard question had
+selected the right chapter all along (21:05-25:43) and still never saw the
+leaderboard, because the chapter anchor fires at 21:15 and the slide is at
+22:30. The peak frame lands at 23:58 and the answer reads straight off it:
+"Claude-2 has an Arena Elo rating of 1125."
+
+### Why the other four still abstain
+
+Question-peak aims with the transcript, so it lands when the question's words
+are spoken near the visual and misses when they are not:
+
+| question | where the answer is | where the peak landed | why |
+|---|---|---|---|
+| port number | address bar at 11:36 | elsewhere | the port is never spoken |
+| README paper title | 14:00 | 15:41 | the paper is never named aloud |
+| HN points and comments | card at 30:00 | 27:33 | counts are never spoken |
+| chapter card #8 | a title card | no card in any frame | cards carry no speech at all |
+
+That is the honest ceiling of a lexical signal: it cannot aim at pixels it has
+no words for. Closing those four needs a visual signal, which this release does
+not have and which the rejected density probe did not provide.
+
 ## What shipped in this release
 
 Two instruction changes, both backed by the measurements above, and no change to
