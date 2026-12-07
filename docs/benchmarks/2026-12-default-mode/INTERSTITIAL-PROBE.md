@@ -1,7 +1,10 @@
 # Interstitial detection probe (2026-12-07)
 
-Status: **research result, not shipped.** It is held for council and adversarial
-review before any selection-code change, per the standing gate in this series.
+Status: **REJECTED by council review on 2026-12-07. Do not ship this detector.**
+The review verdict and the verified defects are in `COUNCIL-2026-12-07.md`. The
+sections below are kept as the record of what was measured and where the
+reasoning failed; read the corrections marked **CORRECTION** before reusing any
+of it.
 
 This probe targets one of the three questions v1.8.0 still abstains on: chapter
 card #8 in `ZW6d_2rwcdk` (Q1), a full-screen interstitial title card that nobody
@@ -44,6 +47,22 @@ enough:
    stays tiny. Kept when that spread is at most 0.25 times the video's own
    median spread.
 
+**CORRECTION (council, verified).** Condition 2 does not test what this claims.
+`signalstats` reports `YLOW` and `YHIGH` as the 10th and 90th percentiles of
+the luma histogram, so a small text region is invisible to both. Measured on
+three synthetic frames at 640x360:
+
+| frame | YLOW | YHIGH | spread |
+|---|---|---|---|
+| solid white | 235 | 235 | **0** |
+| solid black | 16 | 16 | **0** |
+| white with a black rectangle | 235 | 235 | **0** |
+
+A blank frame, a fade to black, a loading screen and a plain slide all pass
+condition 2 exactly as a title card does. The condition measures whether a
+frame is mostly one tone, nothing more. It rejected the webcam frame because a
+room is not one tone, which is a real but much weaker property than claimed.
+
 Condition 1 alone produced false positives on talking-head segments, where the
 webcam shot is also visually simple. At 11:02 in `ZW6d_2rwcdk` the dip fires on
 a plain webcam frame; its luma spread is 135 against the cards' 8, and
@@ -71,6 +90,12 @@ reader's default 512px. The key is `Managing Multiple Projects`.
 The two card-free videos cost one extra ffmpeg pass and return nothing, which
 is the behavior a default change needs: it must not spend frame budget on
 videos that have no interstitials.
+
+**CORRECTION (council, verified).** "Zero false positives" is not a precision
+measurement. Those two videos produced ten dips in total and zero predictions,
+so precision on them is undefined: no-false-positives and
+rejects-everything are observationally identical in this data. Separating them
+needs a video that contains real interstitials the detector was not built on.
 
 ## Cost
 
