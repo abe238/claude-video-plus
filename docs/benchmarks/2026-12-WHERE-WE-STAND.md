@@ -1,0 +1,76 @@
+# Efficiency and accuracy: where this actually stands (2026-12-07)
+
+One page, because the evidence is spread across four benchmark folders and the
+honest answer is not the same on both paths. Every number here is measured and
+linked; nothing is inferred.
+
+## The short version
+
+**We win both axes on the question path. On the default path we cost about
+twice the comparator, and we now know, for the first time, what that buys.**
+
+| path | efficiency vs transcript-only baseline | accuracy |
+|---|---|---|
+| question (`--detail evidence`) | **41,424 vs 58,524, 29% cheaper** | **3/6 vs 0/6**, zero hallucinations |
+| default (`--detail balanced`) | **126,788 vs 61,596, about 2.0x** | **11/16 vs 0/16** screen facts, 20/20 spoken both, zero contradictions either side |
+
+Sources: `2026-12-default-mode/RESULTS.md` for the cost rows and the question
+path, `2026-12-summary-coverage/RESULTS.md` for the default-path accuracy.
+
+## What is settled
+
+- **The question path wins outright.** Cheaper and more accurate on the same
+  questions, across roughly sixty blind gradings. That is the configuration the
+  skill recommends when a question is asked, and it is not in doubt.
+- **The default path's 2.0x is no longer unexplained.** Four videos, keys
+  frozen by hash before any arm ran, a screen stratum authored from a frame
+  sweep that shares no code with the selector, both arms blind-graded by
+  independent readers who were not told how the reports were produced. Frames
+  deliver 11 facts out of 16 that no transcript-only reader could reach. The
+  comparator reaches 0 of 16 and **invents none of them**, which is the part of
+  the result most worth keeping.
+- **Three candidate efficiency wins were built, measured and rejected**: a
+  frames-per-minute cap (turned a correct answer into an abstention on a dense
+  screencast), an interstitial detector (its luma test cannot see text at all),
+  and a corrected classifier v2 (fires on a dark code editor, which is the main
+  use case). Each is written up with its disqualifying measurement.
+
+## What is not settled, and why
+
+- **There is no untouched-upstream control.** `AGENTS.md` requires measuring
+  against `83da59f`, and the run has been refused by the sandbox classifier on
+  every attempt. `2026-12-default-mode/run-upstream-control.sh` reduces it to
+  one command, including the ffmpeg 9 patch the old code needs, and it does not
+  work around the refusal. Until that runs, every comparison here is against an
+  external baseline and against ourselves, never against the fork point.
+- **The default path is not shown to win on efficiency, and on current evidence
+  it should not try to.** The newest measurement points the other way: on a
+  screencast the shipped 512x288 frames are below the legibility floor, and a
+  blind grader had to run ffmpeg on every frame it read a fact from. The
+  indicated change is to spend **more** on that content, not less. Shipping a
+  cost reduction now would be shipping against the measurement.
+- **Four videos, one of them a 4-minute cut.** Widening the corpus hit a
+  YouTube 429 and stopped there, per the standing rule.
+
+## The one lead worth taking next
+
+Resolution is content-dependent, and that is new:
+
+| content | 512 to 1024 | verdict |
+|---|---|---|
+| slide talk | 4x image cost, three marginal facts become crisp | not worth it |
+| screencast | UI chrome goes from unreadable at 16x upscale to legible unaided | the facts do not otherwise exist |
+
+So the candidate is a content-aware resolution rule rather than a content-aware
+frame budget. It should be treated with suspicion: "detect a screencast" is the
+same shape as the three visual classifiers this series already rejected, and
+the prior from that record is that it fails. It needs the same gate they got.
+
+## Standing rule this series has earned
+
+Every change to selection, scoring or sizing gets a frozen key set, a blind
+grader, and a measurement that could disqualify it, before it ships. Four of
+the seven things tried in this series were disqualified by their own
+measurement, and two of the write-ups were corrected downward by graders who
+caught errors in the author's own keys. That hit rate is the argument for the
+process, not against it.
