@@ -1,7 +1,9 @@
 # Where the default path's token cost actually goes (2026-12-07)
 
-Status: **measurement plus a proposed cap, not shipped.** The cap is held for
-council and adversarial review with the interstitial probe.
+Status: **the cap is REJECTED. Do not ship it.** A test case built on
+2026-12-07 to probe the one risk the council named turned a correct answer into
+an abstention. The measurement of where tokens go stands and is still useful;
+the remedy does not. See "The case that kills it" below.
 
 The 2026-12 series established that the default path costs about twice the
 external transcript-only baseline, because we ship frames and the comparator
@@ -130,6 +132,52 @@ Checked against `../2026-07-bakeoff/corpus9/QUESTIONS-FROZEN.md`:
 
 So the 43% token cut falls almost entirely on frames that no frozen question
 has ever needed. That is an argument, not a result; see the first bullet.
+
+## The case that kills it
+
+The corpus had no short, dense screencast, which is the case a per-minute cap
+is most likely to damage, so one was built: a 240-second 1280x720 cut of
+`ZW6d_2rwcdk` from 10:00 to 14:00, with its captions sliced to match. The cut
+contains chapter card #8 at 03:29 clip time, whose title is on screen and in
+no caption. Both arms were run and graded blind by independent readers with no
+key and no arm label.
+
+| label | arm | frames | reader verdict |
+|---|---|---|---|
+| R2 | baseline | 17 | **correct**: "Managing Multiple Projects & Sessions", read off a frame, 7 frames opened |
+| R5 | **capped at 4/min** | 11 | **ABSTAIN**: "no chapter title card appears anywhere", all 11 frames opened |
+
+**The cap turned a correct answer into an abstention.** No hallucination, which
+is the one good thing here.
+
+The mechanism is worse than "fewer frames". Both arms list a frame labeled
+`t03m30s`, so the cap looks like a subset of the baseline. It is not. The
+baseline chose from 80 candidates and the capped run from 16, so the two runs
+sample different grids: `base/frames/frame_0071_t03m30s.jpg` is the title card,
+while `cap/frames/frame_0015_t03m30s.jpg`, at the same printed second, is the
+IDE. **A cap on the frame budget changes which moments are candidates at all,
+so a moment the baseline captured can disappear while the timestamps still
+match.** Any future budget change has to be compared on actual frame content,
+never on counts or printed timestamps.
+
+Token cost on this clip was 5,898 baseline against 4,423 capped, a 25% saving
+for the regression above.
+
+### A second finding, more useful than the cap
+
+Uncapped, this dense screencast drew only **17 frames over 4 minutes, 4.25 per
+minute**, nowhere near the 100-frame ceiling. Near-duplicate dedup already
+bounds screencast content: 63 of 80 candidates were dropped as duplicates. The
+videos that hit 100 frames are music videos precisely because they contain no
+near-duplicates. So the frame budget is not actually unbounded on the content
+that matters; it is unbounded on content that carries nothing.
+
+And the baseline answered chapter card #8 correctly here, while the full
+22-minute run abstained on the same card. The difference is sampling density
+near the card: 2.86 frames per minute over 22 minutes misses a 2-second card,
+4.25 per minute over 4 minutes catches it. **Q1 is a density problem, not a
+detection problem**, which is a cheaper lead than any of the three visual
+detectors this series has tried and rejected.
 
 ## What would have to be settled before shipping
 
