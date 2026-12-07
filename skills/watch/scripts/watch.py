@@ -1073,8 +1073,15 @@ def main() -> int:
             print(f"[watch] subtitle parse failed: {exc}", file=sys.stderr)
 
     transcript_result = None
-    if not transcript_segments and not args.no_whisper and video_path and meta.get("has_audio"):
-        selected_adapter = args.whisper or args.stt
+    # A caption file the user already has is not Whisper, and reading it needs
+    # no audio stream. --no-whisper disables speech recognition, so it narrows
+    # the pipeline to the sidecar Adapter instead of skipping the pipeline:
+    # otherwise a local video with an exact-basename .vtt beside it reports
+    # "none available" while the captions sit next to the file, which exits 0
+    # and reads as success.
+    sidecar_only = bool(args.no_whisper)
+    if not transcript_segments and video_path and (sidecar_only or meta.get("has_audio")):
+        selected_adapter = "sidecar" if sidecar_only else (args.whisper or args.stt)
         try:
             transcript_result = transcribe_pipeline(
                 video_path, work / "transcription",
