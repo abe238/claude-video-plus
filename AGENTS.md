@@ -39,7 +39,7 @@ Agent Skills package that gives an agent a video input. Installable across Claud
 
 # Single test file / test function
 python3 -m pytest -q tests/test_frames.py
-python3 -m pytest -q tests/test_frames.py::test_dedup_drops_near_identical_frames
+python3 -m pytest -q tests/test_dedup.py::test_dedupe_collapses_identical_run
 
 # Build the claude.ai upload bundle (archives skills/watch/ as the bundle root)
 bash skills/watch/scripts/build-skill.sh   # → dist/watch.skill
