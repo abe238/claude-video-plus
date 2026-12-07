@@ -258,7 +258,7 @@ cost for that run was 5,309 tokens across 12 frames.
 
 | question | status |
 |---|---|
-| chapter card #8 | no frame ever captures the card; it is a brief full-screen interstitial nobody narrates |
+| chapter card #8 | no frame ever captures the card; it is a brief full-screen interstitial nobody narrates. **A later probe recovers it**: see `INTERSTITIAL-PROBE.md`, held for review rather than shipped |
 | README paper credit | frames land on other parts of the same README |
 | preview port | the right moment (11:36) IS captured, at 512px, where the digits are unreadable |
 
