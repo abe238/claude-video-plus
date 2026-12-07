@@ -1,0 +1,164 @@
+# 2026-12 results: token cost, and what we actually cannot read
+
+Run date 2026-12-07, one machine, local transcription only, no cloud ASR in any
+arm. Protocol preregistered at `81c9042` before any scored run.
+
+**Bad news first, because it is the most useful thing in this document: on
+questions whose answer is visible on screen, this skill answered 1 of 6 at its
+shipped defaults.** An external transcript-only tool answered 0 of 6. Both
+results are near the floor. The visual advantage this project claims over a
+transcript-only tool is real in principle and mostly unrealized in practice,
+and the two causes are now isolated and measured.
+
+## Arms
+
+| arm | what it is |
+|---|---|
+| `ours-balanced` | the shipped default, scene-aware frames |
+| `ours-evidence` | question-aware retrieval, engages with a question on videos over 9 minutes |
+| `baseline-transcript` | an external transcript-only importer, pinned release, documented defaults, zero frames |
+
+Reader tokens = text characters / 4 plus, per frame, (width x height) / 750 with
+dimensions measured by ffprobe. **The repo convention is chars/3.6**
+(`tests/test_skill_progressive_disclosure.py:25`), so every text figure below
+understates by about 11%. The relative comparisons are unaffected because the
+same convention is applied to every arm. Future runs use 3.6.
+
+## Token cost, corpus of 9 captioned videos
+
+| video | type | baseline | ours-balanced | ours-evidence |
+|---|---|---|---|---|
+| Ken Robinson TED | talk 20m | 6,172 | 13,376 | 8,775 |
+| Python OOP | screencast 15m | 5,176 | 7,563 | 7,538 |
+| Claude Code | screencast 22m | 8,844 | 25,569 | **2,477** |
+| repo roundup | talk 43m | 16,976 | 33,692 | **11,505** |
+| Karpathy LLMs | talk 60m | 21,356 | 29,679 | **11,129** |
+| Alan Watts | short 4m | 1,518 | 10,816 | n/a |
+| TypeScript 100s | short 2.4m | 1,554 | 6,093 | n/a |
+| Gangnam | music canary | 1,091 | 25,808 | n/a |
+| Rick Astley | music canary | 1,772 | 26,364 | n/a |
+
+Substantive videos only (canaries excluded, per the protocol): baseline 61,596,
+ours-balanced 126,788. **Our default costs roughly twice the baseline.**
+
+On the five videos where evidence mode engages: baseline 58,524, ours-evidence
+41,424, **29% below the baseline**. Per video it ranges from 72% cheaper to 42%
+more expensive, because evidence cost depends on the question: the same 20-minute
+talk cost 3,830 tokens for a narrow question and 8,775 for a broad one.
+
+Canaries, reported separately because they answer no scored question: our
+default spends 25,808 and 26,364 tokens on music videos that carry nothing a
+reader needs, against the baseline's 1,091 and 1,772. Both hit the 100-frame
+cap because the frame selector allocates by visual change and hard cuts look
+like scene changes.
+
+Measured run-to-run variance on one short video was 7% (5,678 versus 6,093), so
+no difference under about 10% in this document should be treated as real.
+
+## Spoken-question accuracy: saturated, no separation
+
+Two graders per answer, labels withheld, keys frozen 2026-07. Every arm scored
+2/2 on every spoken question tested, including the transcript-only baseline.
+Spoken content is a solved problem for all three tools and cannot discriminate
+between them.
+
+## Screen-evidence accuracy: the real finding
+
+Six questions whose answers appear only on screen, authored from a neutral
+fixed-interval frame grid, each one attacked by an adversary holding only the
+caption transcript so anything a transcript could answer was dropped. Scoring
+separates being right from being honest: an abstention earns no factual credit
+and is recorded as an abstention rather than a hallucination.
+
+| arm | factual | fully correct | abstained | hallucinated |
+|---|---|---|---|---|
+| ours-evidence | 2/12 | 1/6 | 5 | 0 |
+| ours-balanced | 2/12 | 1/6 | 5 | 0 |
+| baseline-transcript | 0/12 | 0/6 | 6 | 0 |
+
+**Zero hallucinations in 18 gradings.** Every arm that could not read something
+said so plainly. For a tool feeding a coding agent this matters more than the
+score: a wrong answer gets acted on, an abstention gets a second look.
+
+### Why we only scored 1 of 6
+
+An oracle arm settles the attribution. For each question the exact keyed frame
+was extracted at the reader's own resolution and handed to a reader alone:
+
+| question | key | readable at 512px (our default) | readable at 1024px |
+|---|---|---|---|
+| chapter card title | Managing Multiple Projects | yes | yes |
+| preview port | 4599 | **no** | yes |
+| paper title | PIXELRAG: Web Screenshots Beat Text... | yes, strained | yes |
+| HN counts | 147 points, 76 comments | **no** | yes |
+| diagram label | Ethernet | yes | yes |
+| leaderboard rating | 1125 | **no** | yes |
+
+So the six failures split in two:
+
+1. **Resolution, 3 of 6.** The port, the thread counts and the Elo rating were
+   illegible at 512px even in the correct frame, and all three read correctly at
+   1024px. This is a defect in our defaults, not a selection failure.
+2. **Selection, 2 of 6.** The chapter card and the paper title were legible at
+   our resolution but never captured. On the chapter-card question the reader
+   received 8 frames and none contained the card.
+
+### The resolution arithmetic
+
+Fewer large frames cost less than many small ones:
+
+| configuration | image tokens |
+|---|---|
+| 48 frames at 320x240 (our balanced on a 20m talk) | 4,896 |
+| 6 frames at 1024x576 | 4,716 |
+| 12 frames at 512x288 (evidence mode today) | 2,364 |
+| 3 frames at 1024x576 | 2,358 |
+
+Six readable frames cost less than 48 unreadable ones. The lever was never how
+many frames to send; it is sending few enough that each can be large enough to
+read.
+
+## What shipped in this release
+
+Two instruction changes, both backed by the measurements above, and no change to
+the frame engine:
+
+1. A specific question on a video over 9 minutes routes to `--detail evidence`,
+   the only configuration measured below the baseline.
+2. A question about exact on-screen text (a number, a URL, a spelling) calls for
+   `--resolution 1024`, because 3 of 3 such keys were illegible at the default.
+
+## What was cut, and why
+
+- **A caption-derived "visual necessity" score** that would scale the frame
+  budget. Falsified by this repo's own frame data: the selector already starves
+  the videos that need frames most (a static code editor got 11 frames, the
+  fewest in the corpus, while each music video hit the 100 cap), and a
+  caption-based score would have starved the screencast further.
+- **An FFmpeg edge-density classifier.** Its apparent 2.92x separation was an
+  artifact: the "talking head floor" was a 320x240 source upscaled 4x. See
+  `DENSITY-PROBE.md`.
+- **Frame-budget shrinking in general.** Our text alone across the corpus is
+  86,596 tokens against the baseline's 64,459 total, so no frame-side change can
+  make the default win. Only routing to evidence mode can.
+- **Description gating**, because descriptions are already capped at 2,000
+  characters and are the only feature with a measured accuracy win.
+- A coverage map and a VAD cleanup, as unrelated to this claim.
+
+## Honest limits
+
+- **Descriptive only, never a superiority claim.** The 2026-07 protocol requires
+  eight question-bearing video families; this set has three videos and six
+  scored questions.
+- One question (an author name on a slide) was **retired as defective**: the
+  keyed frame does not contain the content the question describes. It was
+  LLM-authored, which puts the authoring error rate at 1 in 7 and is a reason
+  the set stays descriptive.
+- Questions were authored by the party that benefits. The neutral grid and the
+  caption adversary constrain that; they do not eliminate it.
+- The required untouched-upstream control (`83da59f`) was **not run**. Under
+  `AGENTS.md` that means nothing here supports an optimization claim against
+  upstream, only against the external baseline and against our own arms.
+- Single runs per cell, against a measured 7% variance.
+- The external baseline's internals are a closed binary, so every statement
+  about how it works is inference from its output.

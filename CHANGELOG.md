@@ -2,6 +2,51 @@
 
 All notable changes to `/watch` are documented here.
 
+## [1.6.0] — 2026-12-07
+
+A measurement release. No frame-engine code changed; two instruction changes
+did, and both are backed by a 9-video benchmark against an external
+transcript-only tool. Full numbers, including the ones that go against us, are
+in `docs/benchmarks/2026-12-default-mode/RESULTS.md`.
+
+### Measured, and not good
+- **On questions whose answer is only on screen, `/watch` answered 1 of 6 at
+  shipped defaults.** A transcript-only tool answered 0 of 6. Both near the
+  floor. Three failures were a resolution defect (the keyed text was illegible
+  at the 512px default even in the correct frame, and read correctly at 1024px);
+  two were selection misses (the moment was never captured).
+- **The default costs about twice an external transcript-only baseline** on
+  substantive videos (126,788 versus 61,596 reader tokens over 7 videos), and up
+  to 24x on a music video, where the frame selector spends its whole 100-frame
+  cap on hard cuts that carry nothing to read.
+- **Zero hallucinations in 18 blind gradings.** Every arm that could not read
+  something said so.
+
+### Changed
+- **A specific question on a video over 9 minutes now routes to
+  `--detail evidence`.** It is the only configuration measured below the
+  baseline: 29% cheaper across the five videos where it engages, up to 72% on
+  one, at an identical blind score on spoken questions.
+- **Reading exact on-screen text (a number, URL or spelling) now calls for
+  `--resolution 1024`.** Few large frames also cost less than many small ones:
+  6 frames at 1024px is 4,716 image tokens against 4,896 for 48 frames at 320px.
+
+### Added
+- `tools/autoresearch.py`: runs arms over a corpus, counts reader tokens with
+  ffprobe-measured frame dimensions, writes a receipt with git HEAD and dirty
+  state, emits a blind grading plan, and reports repeat spread (measured
+  run-to-run variance is 7%, so smaller differences are noise).
+- `docs/benchmarks/2026-12-default-mode/`: preregistered protocol, the frozen
+  screen-evidence question set with the fairness machinery that built it, the
+  rejected edge-density probe, and the results.
+
+### Not shipped, and why
+A caption-derived frame-budget score and an FFmpeg edge-density classifier were
+both designed, reviewed and cut. The first was falsified by this repo's own
+frame data; the second rested on an upscaling artifact. Neither reaches the real
+constraint: our text alone exceeds the baseline's entire budget, so no
+frame-side change can make the default win.
+
 ## [1.5.18] — 2026-10-11
 
 Two silent failures fixed, and four improvements absorbed from forks of

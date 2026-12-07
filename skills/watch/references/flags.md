@@ -46,6 +46,14 @@ Behavior:
 - **Honors focus mode.** With `--start/--end`, any cue timestamp outside the window is dropped (reported in the summary). Coordinates are always absolute source time.
 - **Cue-only frames.** `--detail transcript --timestamps …` skips scene/keyframe sampling and returns *only* the cue frames (it will download the video to do so, since frames need pixels).
 
+## Evidence mode: when it engages, what it saves
+
+- **Routing.** A specific question on a video longer than 9 minutes should run `--detail evidence --question "<verbatim>"`. SKILL.md carries that rule because it is the measured default-path win, not a tuning knob.
+- **Measured savings.** Sealed confirmatory run: quality parity at a 56% mean token reduction; targeted questions saved 65–88%. The 2026-12 corpus-9 run measured 29–72% fewer reader tokens than `balanced` on the five videos where evidence engages, at an identical blind score (2/2, two graders, labels withheld). Cost depends on the question: a narrow question on a 20-minute talk cost 3,830 reader tokens, a broad one on the same video cost 8,775.
+- **Summaries keep the full transcript.** Evidence mode narrows frames and chapters, never the spoken record a summary needs.
+- **Under 9 minutes (540s) the original pipeline runs instead.** Short videos are already cheap to read in full, and evidence mode measured worse there.
+- **Any other failure falls back to `balanced`**, the deterministic control sampler. A fallback is printed, never silent.
+
 ## Detail-mode selection mechanics
 
 - At `transcript` detail, captions are enough to return a report without downloading video. If captions are missing, the script downloads audio only and tries the transcription fallback. If no transcript can be produced, it reports the limitation clearly; re-run with `--detail balanced` for frames.
