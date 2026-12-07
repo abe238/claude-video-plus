@@ -66,6 +66,24 @@ frame budget. It should be treated with suspicion: "detect a screencast" is the
 same shape as the three visual classifiers this series already rejected, and
 the prior from that record is that it fails. It needs the same gate they got.
 
+## One more efficiency idea, measured and dropped (2026-12-07)
+
+The report's frame list repeats the full absolute directory on every line,
+although the section already states it once at the top. On the Karpathy run
+that is 7,913 characters, 2,198 text tokens, for 40 frames.
+
+It is not worth taking, and the number is why. Most of that figure is an
+artifact of the test path: these runs used a session scratchpad directory 139
+characters long, while a default run uses `mkdtemp(prefix="watch-")`, about 60
+characters with `/frames/`. The real saving is roughly 40 x 60 characters, near
+**670 tokens against a 31,000-token report, about 2%**.
+
+Against that, the reader is told to pass each path to the Read tool, which
+requires an absolute path. Replacing full paths with basenames asks every host
+to join the directory itself, and a host that does not fails to open any frame
+at all. A 2% saving is not worth a failure mode that costs 100% of the frames,
+so this is recorded rather than shipped.
+
 ## Standing rule this series has earned
 
 Every change to selection, scoring or sizing gets a frozen key set, a blind
