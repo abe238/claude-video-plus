@@ -367,6 +367,10 @@ the frame engine:
   `frames.py` with `"-fps_mode", "vfr"`. A patched control was prepared and its
   execution was denied by this environment's permission classifier, so no
   frame numbers against `83da59f` appear in this document.
+  `run-upstream-control.sh` in this folder does the whole thing in one
+  command: it checks out the control in a throwaway worktree, applies and
+  announces the ffmpeg 9 patch, runs balanced mode, and cleans up. It is the
+  first thing to run when the permission exists.
 - Transcript parity cannot be assumed either: `parse_vtt` and
   `format_transcript` both changed between `83da59f` and v1.8.0, so a control
   run must measure its own transcript characters rather than inherit ours.
