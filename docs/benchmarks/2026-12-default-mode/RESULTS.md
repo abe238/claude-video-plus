@@ -347,9 +347,17 @@ the frame engine:
   the set stays descriptive.
 - Questions were authored by the party that benefits. The neutral grid and the
   caption adversary constrain that; they do not eliminate it.
-- The required untouched-upstream control (`83da59f`) was **not run**. Under
-  `AGENTS.md` that means nothing here supports an optimization claim against
-  upstream, only against the external baseline and against our own arms.
+- The required untouched-upstream control (`83da59f`) was **not run in this
+  2026-12 series**, so no number in this document supports a claim against
+  upstream. It is not unmeasured in general: `../2026-07-bakeoff/corpus9/RESULTS-tokens.md`
+  records ours (v1.2.2) against that same control commit at 23 to 42% fewer
+  tokens on substantive videos with a blind judged score of 18/18 against
+  upstream's 17/18. That result is five releases old and does not transfer to
+  v1.8.0, which changed frame widths, the frame budget and frame placement.
+  Re-running it is the first thing the next session should do, and an attempt
+  here was blocked because executing a cloned third-party checkout is not
+  permitted in this environment. The clone is ready at `83da59f`; only the run
+  is missing.
 - Single runs per cell, against a measured 7% variance.
 - The external baseline's internals are a closed binary, so every statement
   about how it works is inference from its output.
