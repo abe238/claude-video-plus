@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import evidence
+import watch
 
 
 # --- fixtures: tiny synthetic VTT + chapters info ------------------------------
@@ -495,3 +496,42 @@ def test_large_frames_cost_tokens_not_coverage(artifacts, monkeypatch):
     assert evidence.TEXT_FRAME_WIDTH in seen
     assert len(seen) > 3, (
         f"only {len(seen)} frames kept; large frames are eating the count budget again")
+
+
+# --- v1.8.0: evidence mode accepts local files -------------------------------
+
+def test_write_vtt_roundtrips_through_the_parser():
+    """The local path hands compile_evidence a VTT because that is the one
+    transcript shape it parses. If the writer and the parser ever disagree, a
+    local run silently loses its transcript, so pin them against each other."""
+    import pathlib
+    import tempfile
+    import transcribe
+    segments = [
+        {"start": 0.0, "end": 2.5, "text": "first line"},
+        {"start": 2.5, "end": 5.0, "text": "second line"},
+        {"start": 3600.25, "end": 3602.0, "text": "past an hour"},
+    ]
+    with tempfile.TemporaryDirectory() as d:
+        path = pathlib.Path(d) / "out.vtt"
+        watch.write_vtt(segments, path)
+        parsed = transcribe.parse_vtt(str(path))
+    assert [s["text"] for s in parsed] == ["first line", "second line", "past an hour"]
+    assert parsed[0]["start"] == 0.0
+    assert abs(parsed[2]["start"] - 3600.25) < 0.01, "hour rollover must survive"
+
+
+def test_write_vtt_skips_empty_and_fixes_inverted_spans():
+    import pathlib
+    import tempfile
+    import transcribe
+    segments = [
+        {"start": 1.0, "end": 1.0, "text": "zero length"},
+        {"start": 2.0, "end": 3.0, "text": "   "},
+    ]
+    with tempfile.TemporaryDirectory() as d:
+        path = pathlib.Path(d) / "out.vtt"
+        watch.write_vtt(segments, path)
+        parsed = transcribe.parse_vtt(str(path))
+    assert [s["text"] for s in parsed] == ["zero length"], "blank cue must be dropped"
+    assert parsed[0]["end"] > parsed[0]["start"], "a zero-length cue must be widened"

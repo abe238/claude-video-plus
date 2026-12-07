@@ -2,6 +2,32 @@
 
 All notable changes to `/watch` are documented here.
 
+## [1.8.0] — 2026-12-07
+
+Evidence mode now works on local video files. Until now it refused them
+("evidence mode currently supports URL sources with captions") and fell back to
+balanced, which meant a local screen recording, the commonest video a coding
+agent is handed, could not use the one mode measured below an external
+transcript-only baseline.
+
+### Added
+- **`--detail evidence` accepts a local file.** The transcript comes from the
+  same pipeline the balanced path uses (caption sidecar first, then on-device
+  STT), so there is one transcription policy rather than two, and the segments
+  are written back out as WebVTT because that is the single transcript shape
+  the evidence compiler parses. Verified end to end on a 60-minute local talk:
+  12 frames, 4 of them at text width, no fallback.
+
+### Guarded
+- A local file is validated BEFORE the working directory is created, so a file
+  evidence mode cannot use (unreadable, unprobeable duration, or under the
+  540-second cutoff) still fails open to balanced leaving no trace. This is
+  enforced by `tools/control_conformance.py`, which requires the fallback to
+  normalize byte-for-byte to a plain balanced run, and it caught two defects in
+  this change before release.
+- A file whose duration cannot be probed is refused rather than guessed at:
+  evidence mode needs duration for chaptering and for the cutoff.
+
 ## [1.7.1] — 2026-12-07
 
 Fixes a budget bug this project introduced in 1.6.1. **Screen-evidence accuracy

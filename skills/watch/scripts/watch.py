@@ -66,14 +66,124 @@ from transcription import transcribe as transcribe_pipeline, transcript_cost_lim
 MIN_EVIDENCE_SECONDS = 540
 
 
+def _vtt_timestamp(seconds: float) -> str:
+    seconds = max(0.0, float(seconds))
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    return f"{int(h):02d}:{int(m):02d}:{s:06.3f}"
+
+
+def write_vtt(segments: list[dict], path: Path) -> Path:
+    """Serialize transcript segments to WebVTT.
+
+    compile_evidence reads a VTT because that is what a URL source hands it.
+    A local file's transcript arrives as segments instead, so rather than
+    teaching the compiler a second input shape, write the shape it already
+    parses. One parser, one set of edge cases.
+    """
+    lines = ["WEBVTT", ""]
+    for seg in segments:
+        start = float(seg.get("start", 0.0))
+        end = float(seg.get("end", start))
+        if end <= start:
+            end = start + 0.5
+        text = str(seg.get("text", "")).strip()
+        if not text:
+            continue
+        lines.append(f"{_vtt_timestamp(start)} --> {_vtt_timestamp(end)}")
+        lines.append(text)
+        lines.append("")
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path
+
+
+def _run_evidence_local(args, work: Path, duration: float) -> int:
+    """Evidence mode over a local file: transcribe, then compile.
+
+    The source and duration were validated by run_evidence before this
+    directory existed, so a rejected file never leaves a partial run behind.
+    """
+    source = Path(args.source).expanduser().resolve()
+    print("[watch] transcribing local file for evidence mode…", file=sys.stderr)
+    result = transcribe_pipeline(
+        str(source), work / "transcription",
+        allow_remote=True if args.allow_remote_transcription else None,
+    )
+    if not result.usable or not result.segments:
+        # Fail loudly rather than compiling evidence over an empty transcript:
+        # main() falls back to balanced, which still returns frames.
+        raise ValueError(
+            "no usable transcript for this file "
+            f"({transcript_status_label(result) or 'transcription unavailable'})"
+        )
+    segments = [segment.to_dict() for segment in result.segments]
+
+    download_dir = work / "download"
+    download_dir.mkdir(parents=True, exist_ok=True)
+    vtt_path = write_vtt(segments, download_dir / "local.vtt")
+    info_path = download_dir / "video.info.json"
+    info_path.write_text(json.dumps({
+        "title": source.stem,
+        "duration": duration or (segments[-1].get("end") if segments else 0),
+        "description": "",
+        "webpage_url": str(source),
+    }), encoding="utf-8")
+
+    from evidence import compile_evidence  # noqa: E402 — same-dir sibling
+
+    summary = compile_evidence(
+        str(vtt_path), str(source), str(info_path),
+        args.question, work / "evidence",
+        max_frames=args.max_frames,
+        text_budget=args.text_budget,
+        semantic_backend=args.semantic,
+        semantic_endpoint=args.semantic_endpoint,
+        semantic_model=args.semantic_model,
+        allow_remote_semantic=args.allow_remote_semantic,
+        acquisition={"state": "local", "source_identity": str(source),
+                     "attempts": [], "selected_strategy": "local-file",
+                     "warnings": list(result.warnings or []),
+                     "fallback_reason": None, "failure_class": None},
+    )
+    report = (work / "evidence" / "report.txt")
+    if report.is_file():
+        print(report.read_text(encoding="utf-8"))
+    print(f"[watch] evidence working dir: {work}", file=sys.stderr)
+    return 0 if summary else 1
+
+
 def run_evidence(args) -> int:
     """--detail evidence: question-aware evidence compilation (chapter roll-up,
     numeric guard, facet sufficiency, deictic/guard frames). Raises on any
     missing prerequisite so main() can fall back to the balanced sampler."""
     if not args.question:
         raise ValueError("--detail evidence requires --question")
-    if not is_url(args.source):
-        raise ValueError("evidence mode currently supports URL sources with captions")
+    local_source = not is_url(args.source)
+    local_duration = 0.0
+    if local_source:
+        # Validate BEFORE creating the working directory or printing anything.
+        # A rejected local source must fail open to balanced leaving no trace,
+        # which tools/control_conformance.py checks by requiring the fallback
+        # to normalize byte-for-byte to a plain balanced run.
+        source_path = Path(args.source).expanduser().resolve()
+        if not source_path.is_file():
+            raise ValueError(f"not a readable file: {source_path}")
+        try:
+            # frames.get_metadata returns duration_seconds, not duration.
+            local_duration = float(
+                (get_metadata(str(source_path)) or {}).get("duration_seconds") or 0)
+        except Exception:  # noqa: BLE001 — any probe failure means "unknown"
+            local_duration = 0.0
+        if local_duration <= 0:
+            # Unknown duration means no chaptering and no cutoff check, so this
+            # is not a file evidence mode can reason about. Refuse here, before
+            # the working directory exists, so the balanced fallback is clean.
+            raise ValueError("could not probe duration of local file (evidence mode needs it)")
+        if local_duration < MIN_EVIDENCE_SECONDS:
+            raise ValueError(
+                f"video is {local_duration:.0f}s, under the {MIN_EVIDENCE_SECONDS}s "
+                "evidence-mode cutoff — short videos are already cheap to read in full"
+            )
 
     if args.out_dir:
         work = Path(args.out_dir).expanduser().resolve()
@@ -81,6 +191,16 @@ def run_evidence(args) -> int:
         work = Path(tempfile.mkdtemp(prefix="watch-"))
     work.mkdir(parents=True, exist_ok=True)
     print(f"[watch] working dir: {work}", file=sys.stderr)
+
+    if local_source:
+        # A local screen recording is the commonest video a coding agent is
+        # handed, and evidence mode used to refuse it outright and fall back to
+        # balanced, which is the only mode measured ABOVE a transcript-only
+        # baseline. compile_evidence needs three things: a VTT, the video, and
+        # an info.json. A local file can supply all three, the transcript via
+        # the same pipeline the balanced path uses (sidecar first, then local
+        # STT), so there is one transcription policy, not two.
+        return _run_evidence_local(args, work, local_duration)
 
     print("[watch] checking metadata/captions via yt-dlp…", file=sys.stderr)
     dl = fetch_captions(args.source, work / "download")
