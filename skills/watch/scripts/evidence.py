@@ -66,6 +66,16 @@ TEXT_BEARING_REASONS = frozenset({"numeric-guard", "deictic-cue", "question-peak
 # slots, so this is deliberately small: the point is to land ON the moment the
 # question is about, not to blanket the video.
 QUESTION_PEAK_FRAMES = 2
+# MEASURED DEAD END, kept as a note so it is not rebuilt: frames placed at
+# scene changes inside the question's chapter scored 2 of 5, identical to
+# question-peak alone, while cutting frame counts (one question went from 6
+# frames to 3) because each is a text frame costing 4 budget slots. Two things
+# learned and worth keeping: ffmpeg's 0.4 scene default is blind to
+# screen-share content (0.4 and 0.2 found zero changes in a chapter where 0.1
+# found three, scoring 0.11 to 0.15, because a slide swapping inside a fixed
+# layout moves few pixels), and a visual change signal does not locate an
+# ANSWER, only a change. Reviving this needs a signal that knows what it is
+# looking at, not merely that the picture moved.
 # Image tokens scale with pixel COUNT, so doubling the width costs 4x, not 2x.
 # fit_frame_budget counts frames, not pixels, so a text frame spends 4 of its
 # slots. Without this the reader token cap silently overruns the moment a

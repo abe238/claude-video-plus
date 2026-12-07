@@ -195,6 +195,40 @@ That is the honest ceiling of a lexical signal: it cannot aim at pixels it has
 no words for. Closing those four needs a visual signal, which this release does
 not have and which the rejected density probe did not provide.
 
+## Scene-shift frames: the second dead end
+
+After question-peak moved the score, the obvious next move was a visual signal
+for the questions no one narrates (a title card, a README view, a card showing
+points and comments). Evidence mode never used the scene detector, so frames
+were placed at scene changes inside the question's chapter.
+
+Result on the five questions that ran: **2 of 5 correct, identical to
+question-peak alone**, while frame counts fell (one question went from 6 frames
+to 3, because each scene-shift frame is a text frame costing 4 budget slots).
+No gain, real cost. Reverted; the shipped build is question-peak only.
+
+Two findings from it are worth keeping:
+
+1. **ffmpeg's 0.4 scene-detection default is blind to screen-share content.**
+   On the chapter holding the Hacker News card, thresholds 0.4 and 0.2 found
+   zero changes while 0.1 found three, scoring 0.11 to 0.15. A slide swapping
+   inside a fixed layout with a static webcam inset moves far fewer pixels than
+   a camera cut. Anyone reusing scene detection on tutorial or screen-share
+   footage needs a much lower threshold and a hard cap, so the cap bounds cost
+   rather than the threshold.
+2. **A change signal does not locate an answer.** It locates a change. The
+   detector correctly found shifts at 29:47 and 30:33 around the card, and the
+   run still abstained, because the frames the budget kept were chosen by a
+   signal that does not know what it is looking at.
+
+### Measurement note: the run was cut short
+
+One question (the port number) could not be re-measured in this build: its run
+died on a YouTube bot check (`acquisition failed: login_required`) after heavy
+fetching across the day's benchmarking. The comparison above is therefore five
+questions against the same five, not six. No conclusion here rests on the
+missing one.
+
 ## What shipped in this release
 
 Two instruction changes, both backed by the measurements above, and no change to
