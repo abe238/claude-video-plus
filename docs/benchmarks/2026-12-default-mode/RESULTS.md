@@ -55,6 +55,41 @@ like scene changes.
 Measured run-to-run variance on one short video was 7% (5,678 versus 6,093), so
 no difference under about 10% in this document should be treated as real.
 
+### What the 2.0x does and does not establish
+
+Stated precisely, because the headline is easy to read as more than it is, in
+either direction.
+
+**On the question path, the only path where both axes were measured, we win
+both.** Evidence mode costs 41,424 against the baseline's 58,524, 29% less, and
+scores 3/6 against 0/6 with zero hallucinations in roughly sixty gradings. That
+is cheaper and more accurate at the same time, on the same questions.
+
+**The 2.0x figure is a cost comparison with no value comparison attached.** It
+comes from the default path on substantive videos, 126,788 against 61,596. No
+summary benchmark exists in this repository, so nothing measures what the extra
+spend buys on the task the default path is actually for. That cuts both ways
+and should be read both ways:
+
+- It is not established that the default path loses on efficiency, because
+  the comparator produces zero frames and therefore cannot answer a question
+  about the screen at all. On the six screen questions the same default path
+  scored 1/6 against the baseline's 0/6.
+- It is equally not established that the extra spend is justified. "We ship
+  frames and they do not" is an explanation, not evidence. Until a frozen
+  summary benchmark exists, the honest statement is that the default path's
+  cost is measured and its value is not.
+
+**The one experiment that would settle it** is the repo's own unimplemented
+recommendation from "The resolution arithmetic" above: 6 frames at 1024x576
+cost fewer tokens than 48 frames at 320x240, so the default path could send
+far fewer, far larger frames at equal or lower cost. Three of the six scored
+failures were legibility, which that would fix. Two were coverage, which it
+would make worse, and the 2026-12-07 cap experiment in `FRAME-DENSITY.md`
+showed coverage loss is real and costs a correct answer. So it is a genuine
+trade with evidence on both sides, and it needs the summary benchmark first,
+not another frame heuristic.
+
 ## Spoken-question accuracy: saturated, no separation
 
 Two graders per answer, labels withheld, keys frozen 2026-07. Every arm scored
