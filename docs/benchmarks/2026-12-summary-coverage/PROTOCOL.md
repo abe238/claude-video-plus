@@ -105,9 +105,14 @@ selection code must freeze keys by hash rather than publish them in the clear.
 
 Blind, one claim set per video, one report per reader.
 
-- The reader gets one report, relabeled, with no arm label and no key.
+- The reader gets one report, relabeled, with no arm label.
+- The reader gets the claim list, because for coverage grading the claims are
+  the instrument rather than the answer sheet. What the reader does not get is
+  the arm, the strata labels, or any indication of which claims are expected to
+  be found. Stating it as "no key" in an earlier draft of this file was
+  self-contradictory and is corrected here.
 - The reader is asked, per claim, one of: **supported**, **absent**,
-  **contradicted**, and must quote the supporting line or frame.
+  **contradicted**, and must quote the supporting line or name the frame file.
 - The reader is told explicitly that marking a claim supported without a quote
   is worse than marking it absent.
 - A reader never sees both arms for the same video.

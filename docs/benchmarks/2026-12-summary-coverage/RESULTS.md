@@ -5,11 +5,20 @@ Run 2026-12-07 under `PROTOCOL.md`, against the keys frozen in `KEYS.md`
 
 ## Bad news first
 
-- **The blind reader step in PROTOCOL.md section 5 was not executed.** What was
-  graded is narrower and more direct: whether the fact is legible in a frame the
-  tool actually shipped. That is strong evidence about delivery and no evidence
-  at all about whether a reader would use it. The coverage numbers below are
-  mine, not a blind grader's.
+- **A third of the delivered screen facts are not legible at the shipped frame
+  size.** The blind grader for the Karpathy talk could not read the leaderboard
+  at 512x288 and had to crop and upscale it with ffmpeg before it could report
+  the MMLU column, the license strings or the model names. Those are 3 of the 9
+  delivered facts. They count as delivered because the pixels are there, and a
+  reader who does not run ffmpeg on the frame does not get them. My own grading
+  missed this, because I read the same frame more charitably than an
+  independent reader did.
+- **The blind graders found two defects in my own claim keys**, both recorded
+  at the top of `KEYS.md`: one claim treats "40% off" as screen-only when the
+  narration says "40 off", and one specifies a count of three haikus that the
+  narration never gives. Neither changes a verdict, and both are the same
+  error as the cue-tag bug below: comparing a written form against a spoken
+  one.
 - **Three of twelve screen-only claims were missed**, and the mechanism behind
   two of them is structural, not incidental. See "The tail is systematically
   under-covered".
@@ -19,7 +28,11 @@ Run 2026-12-07 under `PROTOCOL.md`, against the keys frozen in `KEYS.md`
   definition rather than a measurement. Only our arm's number is earned.
 - **Three videos, none of them a screencast**, because the screencasts are not
   on this machine. A screencast is where the SCREEN stratum should be largest,
-  so this sample is weighted against the result it produced.
+  so this sample is weighted against the result it produced. Widening it was
+  attempted on 2026-12-07 and stopped at the first request: fetching
+  `ZW6d_2rwcdk` returned `HTTP Error 429: Too Many Requests` on the subtitle
+  track, and the standing rule is to stop on a 429 rather than retry. The
+  sample is three videos because of that, not because three was judged enough.
 - **Two false SCREEN claims nearly entered the key set.** Raw substring matching
   against the caption file reported `12 days`, `140 gigabytes` and `100,000` as
   absent when all three are spoken, because YouTube writes cue tags between
@@ -37,6 +50,26 @@ Run 2026-12-07 under `PROTOCOL.md`, against the keys frozen in `KEYS.md`
 | **total** | **16/16** | **16/16** | **9/12** | **0/12** |
 
 Zero contradictions in our arm.
+
+### Blind grading agrees with the direct check on all 28 claims
+
+Three independent readers graded one report each, with no arm label, no strata
+labels, and an explicit instruction that marking a claim supported without a
+quote or a named frame file is worse than marking it absent. They were not told
+how the reports were produced or that only one arm exists.
+
+| reader | video | verdict |
+|---|---|---|
+| R6 | `zjkBMFhNj_g` | 13 supported, 1 absent, 0 contradicted |
+| R2 | `rBpaUICxEhk` | 5 supported, 1 absent, 0 contradicted |
+| R8 | `zQnBQ4tB3ZA` | 7 supported, 1 absent, 0 contradicted |
+
+**25 of 28, matching the direct check claim for claim, including which three
+were missed.** Two of the three readers independently derived the tail gap from
+the evidence alone, before reading anything in this folder: one noted that no
+frame covers 03:38 to 04:01, the other that the last frame is at 02:17 on a
+02:25 clip. That the finding reproduces from the artifacts alone is worth more
+than the agreement on the totals.
 
 **The spoken stratum ties exactly, and the screen stratum does not.** Our report
 embeds the full transcript, so every spoken claim is reachable in both arms;
@@ -123,6 +156,39 @@ The third miss is the one worth wanting: the paperclip-haiku comparison slide at
 `../2026-12-default-mode/FRAME-DENSITY.md`, and raising density to catch it was
 already measured and closed as unaffordable.
 
+## The resolution arithmetic, finally measured
+
+`../2026-12-default-mode/RESULTS.md` has carried an unimplemented
+recommendation for weeks: send fewer, larger frames, because 6 frames at
+1024x576 cost fewer tokens than 48 at 320x240, and three of that series' six
+scored failures were legibility. The legibility finding above is the strongest
+evidence yet that it is pointing at something real. It was run on the Karpathy
+talk, and at equal budget it loses.
+
+| run | frames | size | image | text | total | screen facts delivered |
+|---|---|---|---|---|---|---|
+| shipped default | 40 | 512x288 | 7,840 | 23,418 | 31,258 | **5 of 6**, 3 of them needing an upscale to read |
+| same frames, larger | 40 | 1024x576 | 31,457 | 23,454 | 54,911 | 5 of 6, **all crisp** |
+| budget-neutral | 10 | 1024x576 | 7,864 | 21,855 | **29,719** | **1 of 6** |
+
+At 1024 the leaderboard is fully legible: every MMLU value, every license
+string and every model name reads without any crop or upscale. That half of the
+recommendation holds.
+
+**The budget-neutral version of it does not.** Ten large frames cost the same
+as forty small ones and 44 minutes of the talk go unsampled, so the blacknose
+dace slide at 10:45 and the leaderboard at 24:36 both disappear; the frame
+between them lands on "Now about the future" at 25:33. Four of the five
+delivered facts are lost to buy crispness for the one that survives.
+
+So the choice is not "fewer and larger instead of more and smaller". It is
+**pay 4x for legibility, or keep coverage and accept that a third of what you
+deliver needs the reader to zoom.** Nothing measured here makes that trade
+free, and a content-aware budget is the only remaining way to get both: spend
+large frames on the few moments that carry dense text and small ones elsewhere.
+That is the next candidate, and the prior from this series should be that it
+fails.
+
 ## What this settles and what it does not
 
 Settles, within three videos:
@@ -134,10 +200,14 @@ Settles, within three videos:
 - The variation tracks content, not duration: a 2.4-minute explainer is the
   cheapest per fact and a 4-minute talking-head animation is the most expensive.
 
+- Blind readers reproduce the result exactly, 25 of 28, including which claims
+  are missed.
+- The repo's standing "fewer, larger frames" recommendation is half right:
+  1024x576 fixes legibility, and at equal budget it costs four of five screen
+  facts.
+
 Does not settle:
 
-- Whether a reader uses the delivered frames. That needs the blind grading in
-  PROTOCOL.md section 5.
 - Anything about screencasts, which are absent from this sample and are the
   main case.
 - Whether a content-aware budget can keep the 9 and drop the frames around

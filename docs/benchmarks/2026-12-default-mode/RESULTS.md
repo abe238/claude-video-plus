@@ -89,6 +89,14 @@ the spoken stratum ties 16/16, at 2,113 image tokens per screen-only fact. So
 the default path's value is no longer unmeasured, though it is measured on
 three videos, none of them a screencast, and without the blind reader step.
 
+**Run on 2026-12-07; it is half right.** See "The resolution arithmetic,
+finally measured" in `../2026-12-summary-coverage/RESULTS.md`. On the Karpathy
+talk, 1024x576 does fix legibility, and it matters more than expected: a blind
+grader could not read the leaderboard at the shipped 512x288 without cropping
+and upscaling it first, which covers 3 of the 9 screen facts the default path
+delivers. But at equal token budget, 10 large frames in place of 40 small ones
+deliver 1 of 6 screen facts instead of 5. Fewer and larger is not free.
+
 **The one experiment that would settle it** is the repo's own unimplemented
 recommendation from "The resolution arithmetic" above: 6 frames at 1024x576
 cost fewer tokens than 48 frames at 320x240, so the default path could send

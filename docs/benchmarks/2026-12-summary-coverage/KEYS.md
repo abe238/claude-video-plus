@@ -1,5 +1,27 @@
 # Summary coverage claim keys (2026-12-07)
 
+> **Corrections after blind grading (same day).** The claims below are left as
+> they were frozen and graded; these two defects were found by the blind
+> graders and are recorded rather than edited away. `FREEZE.sha256` carries the
+> hash of the file as graded, under `KEYS.md.as-graded`, plus the hash of this
+> corrected file. Neither defect changes any verdict.
+>
+> 1. **V3 C4 over-claims.** "40% off Fireship Pro" is partly spoken: the
+>    narration says "everything will be 40 off". My caption probe searched for
+>    `40%` with the symbol and for `fireship pro`, and both are genuinely
+>    absent, but the spoken form carries the same fact. Only the promo code
+>    `mbus5Kcj` is cleanly screen-only. The claim should have been the code
+>    alone.
+> 2. **V1 C6 over-specifies a count.** The slide shows three candidate haikus;
+>    the narration says "a few candidate" haikus, so "three" was never
+>    establishable from the transcript and should not have been in the claim.
+>    The screen-only part is "haikus about paperclips", which stands.
+>
+> Both are the same family of error as the cue-tag bug described below:
+> comparing a written form against a spoken one. The lesson for the next key
+> set is to probe the spoken form of every number and symbol, not just the
+> rendering on screen.
+
 Authored under `PROTOCOL.md` sections 4 and 5, **before any arm was run and
 before any default-path report for these videos was read by the author**. The
 SCREEN stratum comes from the uniform sweep in `sweep.py`, never from our
