@@ -195,6 +195,40 @@ That is the honest ceiling of a lexical signal: it cannot aim at pixels it has
 no words for. Closing those four needs a visual signal, which this release does
 not have and which the rejected density probe did not provide.
 
+## Correction: the harness inflated our own text numbers
+
+Every `ours-*` figure in this document was produced with a deep `--out-dir`
+under a scratch path, and the report prints each frame's absolute path on its
+own line. That made our text envelope look worse than it is in normal use,
+where the working directory is a system temp path.
+
+Re-measured on the TED talk with the default working directory:
+
+| | as benchmarked | default working dir | external baseline |
+|---|---|---|---|
+| Frames section | 10,031 chars | **6,454 chars** | n/a, no frames |
+| text tokens | 8,477 | **7,557** | 6,166 |
+| image tokens | 4,896 | 4,896 | 0 |
+| total | 13,376 | **12,453** | 6,172 |
+
+The conclusion survives, at 2.0x rather than 2.2x: our default still costs
+about twice a transcript-only tool, and the cause is still that we ship images
+and a slightly larger text envelope for the same captions. But the published
+per-video `ours-balanced` numbers above are high by roughly 900 tokens on a
+48-frame run, and anyone reproducing this should use the default working
+directory.
+
+### Residual text waste, measured and deliberately NOT taken
+
+The frame list repeats a 93-character absolute path on all 48 lines, about
+4,464 characters, when the directory is already printed once above. Collapsing
+to bare filenames would save roughly 780 tokens, about 6% of our text.
+
+Not doing it: the reading agent calls Read on those paths, and Read needs them
+absolute. Trading a risk of unreadable frames for 6% of text is a bad deal when
+frames are the capability the whole comparison turns on. Recorded here so the
+next person weighing it has the number rather than the intuition.
+
 ## The budget bug, and the third point
 
 v1.6.1 charged a 1024px frame four slots out of a 12-frame budget. That
