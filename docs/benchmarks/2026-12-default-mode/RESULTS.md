@@ -354,10 +354,22 @@ the frame engine:
   tokens on substantive videos with a blind judged score of 18/18 against
   upstream's 17/18. That result is five releases old and does not transfer to
   v1.8.0, which changed frame widths, the frame budget and frame placement.
-  Re-running it is the first thing the next session should do, and an attempt
-  here was blocked because executing a cloned third-party checkout is not
-  permitted in this environment. The clone is ready at `83da59f`; only the run
-  is missing.
+  Re-running it is the first thing the next session should do.
+- **The control commit cannot be run untouched on this machine's toolchain.**
+  A checkout of `83da59f` was attempted on 2026-12-07 and failed at frame
+  extraction: `ffmpeg scene extraction failed: Unrecognized option 'vsync'`,
+  zero frames produced, exit 1. The installed binary is ffmpeg 9.1, which
+  removed `-vsync`; `skills/watch/scripts/frames.py:71-83` at HEAD probes for
+  `-fps_mode` and falls back, but the control predates that fix. So an
+  "untouched upstream" frame comparison is not available on ffmpeg 9.x at all.
+  Any future control run has to be labeled as a *patched* control: the minimum
+  patch is replacing the two `"-vsync", "vfr"` occurrences in the control's
+  `frames.py` with `"-fps_mode", "vfr"`. A patched control was prepared and its
+  execution was denied by this environment's permission classifier, so no
+  frame numbers against `83da59f` appear in this document.
+- Transcript parity cannot be assumed either: `parse_vtt` and
+  `format_transcript` both changed between `83da59f` and v1.8.0, so a control
+  run must measure its own transcript characters rather than inherit ours.
 - Single runs per cell, against a measured 7% variance.
 - The external baseline's internals are a closed binary, so every statement
   about how it works is inference from its output.
