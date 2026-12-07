@@ -433,11 +433,17 @@ the frame engine:
   frame numbers against `83da59f` appear in this document.
   `run-upstream-control.sh` in this folder does the whole thing in one
   command: it checks out the control in a throwaway worktree, applies and
-  announces the ffmpeg 9 patch, runs balanced mode, and cleans up. It is the
-  first thing to run when the permission exists.
+  announces the ffmpeg 9 patch, runs balanced mode, and cleans up.
+  **Run on 2026-12-07 after the owner approved it: see `CONTROL-83da59f.md`
+  for the numbers.** On frames we are 48% cheaper than the patched control on
+  a screencast and 2.1x more expensive on a 59.8-minute slide talk, and the
+  control ships no transcript at all for a local file.
 - Transcript parity cannot be assumed either: `parse_vtt` and
   `format_transcript` both changed between `83da59f` and v1.8.0, so a control
   run must measure its own transcript characters rather than inherit ours.
+  In the event this was moot on local files: `download.py:27-38` at the
+  control hardcodes `"subtitle_path": None` for a local source, so there is no
+  control transcript to compare against on that path at all.
 - Single runs per cell, against a measured 7% variance.
 - The external baseline's internals are a closed binary, so every statement
   about how it works is inference from its output.

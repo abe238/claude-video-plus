@@ -37,12 +37,16 @@ path, `2026-12-summary-coverage/RESULTS.md` for the default-path accuracy.
 
 ## What is not settled, and why
 
-- **There is no untouched-upstream control.** `AGENTS.md` requires measuring
-  against `83da59f`, and the run has been refused by the sandbox classifier on
-  every attempt. `2026-12-default-mode/run-upstream-control.sh` reduces it to
-  one command, including the ffmpeg 9 patch the old code needs, and it does not
-  work around the refusal. Until that runs, every comparison here is against an
-  external baseline and against ourselves, never against the fork point.
+- ~~There is no untouched-upstream control.~~ **Run on 2026-12-07 once the
+  owner approved it; see `2026-12-default-mode/CONTROL-83da59f.md`.** It is a
+  patched control, because `83da59f` predates ffmpeg 9 and exits 1 without the
+  two-line `-vsync` fix. Headline: on a local file the control produces **no
+  transcript at all**, because `download.py:27-38` hardcodes
+  `"subtitle_path": None` for local sources, so the caption path exists only
+  for URLs. On frames we are mixed against it, 48% cheaper on a screencast and
+  2.1x more expensive on a 59.8-minute slide talk. On accuracy against this
+  control on local files there is no contest: 20 of 20 spoken claims for
+  v1.8.1 against 0 of 20, because the control ships nothing to score.
 - **The default path is not shown to win on efficiency, and on current evidence
   it should not try to.** The newest measurement points the other way: on a
   screencast the shipped 512x288 frames are below the legibility floor, and a
