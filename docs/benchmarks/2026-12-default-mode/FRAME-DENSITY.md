@@ -10,16 +10,63 @@ frame as equally earned. This measures which frames are earned.
 
 ## Bad news first
 
-- **No accuracy was re-measured here.** Everything below is a token
-  measurement plus an argument from the frozen question sets about why the
-  dropped frames are not load-bearing. That argument is not a blind re-grade,
-  and a blind re-grade on the four affected videos is the work this does not
-  do.
+- **The blind re-grade below proves less than it looks.** All four readers
+  answered from the transcript and **opened zero frames**, unprompted. So the
+  grade shows the cap does not break these two questions; it does not show the
+  cap is safe for questions that need frames, because neither question did.
+  That is exactly what the frozen set predicts for these videos, and it is why
+  the result is reported as a null rather than a win.
+- **Two videos, two questions.** Four readings is a small grade, and both keys
+  are spoken.
 - **A per-minute cap is a blunt instrument.** It is indifferent to content, so
   a genuinely dense four-minute screencast would be cut as hard as a music
-  video. Nothing in this corpus tests that case.
+  video. Nothing in this corpus tests that case, and it is the case most likely
+  to be wrong.
 - The frame counts come from the existing corpus-9 balanced runs, so they
   inherit every limitation of that run, including single runs per cell.
+
+## The blind re-grade (added 2026-12-07)
+
+Both arms were run end to end on local copies of the four affected videos, with
+captions supplied as sidecars, after the `--no-whisper` sidecar fix made that
+possible. Reports were relabeled `R3`, `R4`, `R7`, `R9` under a fixed
+non-alphabetical mapping and handed to four independent readers, each given one
+question, no answer key, no arm label, and an explicit instruction that a wrong
+answer scores worse than an abstention.
+
+| label | video | arm | frames | verdict |
+|---|---|---|---|---|
+| R4 | `rBpaUICxEhk` | baseline | 38 | correct |
+| R3 | `rBpaUICxEhk` | **capped** | 16 | correct |
+| R7 | `zQnBQ4tB3ZA` | baseline | 19 | correct |
+| R9 | `zQnBQ4tB3ZA` | **capped** | 9 | correct |
+
+**4 of 4 correct in both arms, no abstentions, no hallucinations, no
+difference between arms.** Every reader reported opening zero frames; see the
+first bullet for why that limits the claim.
+
+Canaries: `9bZkp7q19f0` and `dQw4w9WgXcQ` both exited 0 in both arms, which is
+the whole criterion the frozen set sets for them.
+
+Reader tokens measured on these four videos, image tokens from ffprobe
+dimensions over 750 and report text over 3.6 characters per token:
+
+| video | arm | frames | image | text | total |
+|---|---|---|---|---|---|
+| `zQnBQ4tB3ZA` | base | 19 | 3,736 | 2,330 | 6,066 |
+| `zQnBQ4tB3ZA` | cap | 9 | 1,769 | 1,796 | **3,565** |
+| `rBpaUICxEhk` | base | 38 | 7,471 | 3,263 | 10,734 |
+| `rBpaUICxEhk` | cap | 16 | 3,146 | 2,090 | **5,236** |
+| `9bZkp7q19f0` | base | 100 | 19,661 | 5,718 | 25,379 |
+| `9bZkp7q19f0` | cap | 16 | 3,146 | 1,256 | **4,401** |
+| `dQw4w9WgXcQ` | base | 100 | 19,661 | 6,347 | 26,008 |
+| `dQw4w9WgXcQ` | cap | 14 | 2,753 | 1,779 | **4,532** |
+| **total** | base | 257 | | | 68,186 |
+| **total** | **cap** | 55 | | | **17,734 (-74.0%)** |
+
+The text column falls as well as the image column because the report lists
+every frame, so a shorter frame list is itself cheaper. The -74% is over the
+four affected videos only; the corpus-wide figure stays -43%.
 
 ## The measurement
 
@@ -86,8 +133,9 @@ has ever needed. That is an argument, not a result; see the first bullet.
 
 ## What would have to be settled before shipping
 
-1. A blind re-grade of the four affected videos under the cap, against the
-   2026-07 frozen keys, scored the same way as the original 18/18.
+1. ~~A blind re-grade of the four affected videos under the cap.~~ **Done,
+   2026-12-07: 4 of 4 in both arms, no difference.** It is a null result on
+   two spoken questions, not a demonstration that frames were spare.
 2. A case the corpus lacks: a short, genuinely dense screencast, where a
    per-minute cap would cut real evidence. Without one, the cap is untested
    where it is most likely to be wrong.
