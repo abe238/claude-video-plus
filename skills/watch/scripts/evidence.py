@@ -77,15 +77,19 @@ QUESTION_PEAK_FRAMES = 2
 # ANSWER, only a change. Reviving this needs a signal that knows what it is
 # looking at, not merely that the picture moved.
 # Image tokens scale with pixel COUNT, so doubling the width costs 4x, not 2x.
-# fit_frame_budget counts frames, not pixels, so a text frame spends 4 of its
-# slots. Without this the reader token cap silently overruns the moment a
-# question pulls in a few guard frames.
+# This is charged against the TOKEN budget, never against the frame COUNT: a
+# large frame is still one image for the reader to look at, and charging it
+# four count-slots cost coverage the run could already afford (measured: 6
+# frames down to 3 while actual cost sat near 10k against a 25k cap).
 TEXT_FRAME_SLOTS = (TEXT_FRAME_WIDTH // FRAME_WIDTH) ** 2
 # Reader evidence-token cap is ~26.5k; stay under it with rough estimates
 # (~4 chars/token, ~250 tokens per 512px frame) plus headroom.
 EVIDENCE_TOKEN_CAP = 25000
 TOKENS_PER_CHAR = 0.25
 TOKENS_PER_FRAME = 250
+# A text frame is 4x the pixels, so 4x the tokens. Charged to the TOKEN
+# budget only; see TEXT_FRAME_SLOTS for why it is not charged to the count.
+TEXT_FRAME_TOKENS = TOKENS_PER_FRAME * TEXT_FRAME_SLOTS
 MIN_FRAMES = 4
 
 COVERAGE_RE = re.compile(
@@ -635,15 +639,27 @@ def compile_evidence(vtt_path: str, video_path: str, info_path: str,
     # Weighted trim: a 1024px frame is 4 image-token slots, so honour the cap in
     # pixels rather than in frame count. Drop from the end, which is lowest
     # priority, and never drop to zero frames.
+    # Two separate budgets, because they bound different things.
+    #
+    # max_frames bounds how many images the reader has to look at. A 1024px
+    # frame is still ONE image, so it spends one of these.
+    #
+    # The token budget bounds cost, and there a 1024px frame really is 4x a
+    # 512px one. Measured: charging text frames 4 COUNT slots cut a run from 6
+    # frames to 3 and lost moments the question needed, while the run's actual
+    # cost sat near 10k against a 25k cap. Paying for pixels out of a budget
+    # denominated in frames throws away coverage that was already affordable.
+    remaining_tokens = max(
+        0, EVIDENCE_TOKEN_CAP - int(transcript_chars * TOKENS_PER_CHAR))
     kept: list[tuple] = []
-    slots = 0
+    spent = 0
     for i, (ts, reason, cht) in enumerate(selected):
         bearing = i in text_idx
-        cost = TEXT_FRAME_SLOTS if bearing else 1
-        if kept and slots + cost > max_frames:
+        cost = TEXT_FRAME_TOKENS if bearing else TOKENS_PER_FRAME
+        if kept and (len(kept) >= max_frames or spent + cost > remaining_tokens):
             continue
         kept.append((ts, reason, cht, bearing))
-        slots += cost
+        spent += cost
     kept.sort(key=lambda k: k[0])
 
     if needs_reread:

@@ -195,6 +195,52 @@ That is the honest ceiling of a lexical signal: it cannot aim at pixels it has
 no words for. Closing those four needs a visual signal, which this release does
 not have and which the rejected density probe did not provide.
 
+## The budget bug, and the third point
+
+v1.6.1 charged a 1024px frame four slots out of a 12-frame budget. That
+conflated two limits that bound different things: the count bounds how many
+images the reader must look at, and pixels bound cost. Measured consequence:
+runs spent about 10k tokens against a 25k cap while discarding coverage they
+had already paid for, and one run fell from 6 frames to 3, losing the moment
+its question needed.
+
+Separating them (one count slot per frame, real token cost against the token
+cap) produced the third correct answer:
+
+| build | factual | fully correct | abstained | hallucinated |
+|---|---|---|---|---|
+| baseline, transcript-only | 0/12 | 0/6 | 6 | 0 |
+| v1.6.0 / v1.6.1 | 2/12 | 1/6 | 5 | 0 |
+| v1.7.0, question-peak | 4/12 | 2/6 | 4 | 0 |
+| **v1.7.1, budget fix** | **6/12** | **3/6** | 3 | 0 |
+
+The question that flipped is the Hacker News card. Its frame came back at
+30:44 and 1024px, carrying "HACKER NEWS · 147 POINTS, 76 COMMENTS", and the
+reader noted the transcript states no numbers anywhere: the answer exists only
+in pixels, which is exactly what this benchmark was built to measure. Image
+cost for that run was 5,309 tokens across 12 frames.
+
+### The three that still abstain
+
+| question | status |
+|---|---|
+| chapter card #8 | no frame ever captures the card; it is a brief full-screen interstitial nobody narrates |
+| README paper credit | frames land on other parts of the same README |
+| preview port | the right moment (11:36) IS captured, at 512px, where the digits are unreadable |
+
+The port case is the instructive one: selection succeeded and resolution
+failed, and no lexical signal can promote that frame because the port is never
+spoken. The shipped behavior for it is honest rather than clever: the report
+tells the reader to re-run with `--timestamps 11:36 --resolution 1024`.
+
+### A gap this work exposed but did not fix
+
+Evidence mode refuses local files ("evidence mode currently supports URL
+sources with captions") and silently falls back to balanced. A local screen
+recording is a common case for a coding agent, and the only mode measured below
+the external baseline will not serve it. Found while building an offline
+iteration path, filed rather than fixed here.
+
 ## Scene-shift frames: the second dead end
 
 After question-peak moved the score, the obvious next move was a visual signal

@@ -469,3 +469,29 @@ def test_ordinary_question_keeps_frames_cheap(artifacts, monkeypatch):
         else:
             assert width == evidence.FRAME_WIDTH, (
                 f"{e['reason']} must stay cheap on an ordinary question; got {width}")
+
+
+def test_large_frames_cost_tokens_not_coverage(artifacts, monkeypatch):
+    """Regression guard for a bug this repo shipped: charging a 1024px frame
+    four COUNT slots out of a 12-frame budget cut a run from 6 frames to 3 and
+    lost the moment the question needed, while its real cost sat near 10k
+    against a 25k token cap. Count bounds how many images a reader looks at;
+    pixels bound cost. A text frame must spend ONE count slot."""
+    seen: list[int] = []
+
+    def recording_extract(video_path, ts, path, width=evidence.FRAME_WIDTH):
+        Path(path).write_bytes(b"jpg")
+        seen.append(width)
+        return True
+
+    monkeypatch.setattr(evidence, "extract_frame", recording_extract)
+    evidence.compile_evidence(
+        artifacts["vtt"], artifacts["video"], artifacts["info"],
+        "How much does the new model cost?", artifacts["out"],
+        policy="coverage",
+    )
+    assert evidence.TEXT_FRAME_TOKENS == evidence.TOKENS_PER_FRAME * 4
+    # Large frames present AND coverage kept: the whole point of the fix.
+    assert evidence.TEXT_FRAME_WIDTH in seen
+    assert len(seen) > 3, (
+        f"only {len(seen)} frames kept; large frames are eating the count budget again")

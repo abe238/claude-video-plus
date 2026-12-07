@@ -2,6 +2,36 @@
 
 All notable changes to `/watch` are documented here.
 
+## [1.7.1] — 2026-12-07
+
+Fixes a budget bug this project introduced in 1.6.1. **Screen-evidence accuracy
+3 of 6, up from 2 of 6**, with no hallucinations in any graded run.
+
+### Fixed
+- **A large frame no longer eats the frame-count budget.** 1.6.1 charged a
+  1024px frame four slots out of a 12-frame budget, conflating two different
+  limits: the count bounds how many images a reader has to look at, while
+  pixels bound cost. Runs were spending about 10k tokens against a 25k cap
+  while discarding coverage they had already paid for, which cut one run from
+  6 frames to 3 and dropped the moment the question needed. A text frame now
+  spends one count slot and its real token cost. The question that flipped
+  recovered its evidence: the Hacker News card at 30:44, read correctly as
+  "147 points and 76 comments", with the transcript stating no numbers
+  anywhere.
+
+### Known gap, measured
+Evidence mode still refuses local files ("evidence mode currently supports URL
+sources with captions") and falls back to balanced. A local screen recording is
+a common case for a coding agent, and the only mode measured below an external
+transcript-only baseline will not serve it.
+
+### Still failing, and why
+Three of six abstain. The chapter-card and README-credit questions are moments
+no frame captured; the port-number question captures the right moment (11:36)
+but at 512px, where the digits are unreadable, so the report tells the reader to
+re-run at `--resolution 1024`. Lexical scoring cannot promote a frame for a
+value nobody says aloud.
+
 ## [1.7.0] — 2026-12-07
 
 Evidence mode now puts frames where the question is answered, not only at
