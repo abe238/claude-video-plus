@@ -2,6 +2,19 @@
 
 All notable changes to `/watch` are documented here.
 
+## [1.8.1] — 2026-12-07
+
+### Fixed
+- **`--no-whisper` no longer hides a caption sidecar.** A caption file sitting
+  next to a local video is not speech recognition, and reading it needs no
+  audio stream, but the whole transcription pipeline was gated behind
+  `not args.no_whisper`. So a local video with an exact-basename `.vtt` beside
+  it reported "none available" while the captions sat next to the file, exited
+  0, and read as success. `--no-whisper` now narrows the pipeline to the
+  sidecar Adapter instead of skipping it. The same flag also stops gating on a
+  detected audio stream, since a sidecar needs none. Covered by
+  `tests/test_sidecar_no_whisper.py`, which fails against the old code.
+
 ## [1.8.0] — 2026-12-07
 
 Evidence mode now works on local video files. Until now it refused them
