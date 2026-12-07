@@ -80,6 +80,15 @@ and should be read both ways:
   summary benchmark exists, the honest statement is that the default path's
   cost is measured and its value is not.
 
+**Partly answered on 2026-12-07.** That frozen summary benchmark now exists at
+`../2026-12-summary-coverage/`, with claim keys hash-frozen before any arm ran
+and a screen stratum authored from a selector-independent uniform sweep rather
+than from our own frames. On three videos it finds 9 of 12 screen-only facts
+delivered by the default path against 0 of 12 reachable without frames, while
+the spoken stratum ties 16/16, at 2,113 image tokens per screen-only fact. So
+the default path's value is no longer unmeasured, though it is measured on
+three videos, none of them a screencast, and without the blind reader step.
+
 **The one experiment that would settle it** is the repo's own unimplemented
 recommendation from "The resolution arithmetic" above: 6 frames at 1024x576
 cost fewer tokens than 48 frames at 320x240, so the default path could send
