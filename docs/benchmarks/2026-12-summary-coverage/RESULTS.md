@@ -8,7 +8,7 @@ Run 2026-12-07 under `PROTOCOL.md`, against the keys frozen in `KEYS.md`
 - **A third of the delivered screen facts are not legible at the shipped frame
   size.** The blind grader for the Karpathy talk could not read the leaderboard
   at 512x288 and had to crop and upscale it with ffmpeg before it could report
-  the MMLU column, the license strings or the model names. Those are 3 of the 9
+  the MMLU column, the license strings or the model names. Those are 3 of the 8
   delivered facts. They count as delivered because the pixels are there, and a
   reader who does not run ffmpeg on the frame does not get them. My own grading
   missed this, because I read the same frame more charitably than an
@@ -22,10 +22,31 @@ Run 2026-12-07 under `PROTOCOL.md`, against the keys frozen in `KEYS.md`
 - **Three of twelve screen-only claims were missed**, and the mechanism behind
   two of them is structural, not incidental. See "The tail is systematically
   under-covered".
-- **The `baseline` arm was not run.** The external comparator is a closed binary
-  that imports URLs and cannot be pointed at a local file. Its SCREEN score is
-  0 of 12 **by construction**, because it ships no frames, and that is a
-  definition rather than a measurement. Only our arm's number is earned.
+- **The screen stratum was wrong, and running the baseline arm is what caught
+  it.** Two of the twelve screen claims are not screen-only at all: the
+  narration describes the blacknose dace and the paperclip haikus, and my
+  caption probe missed both because the ASR spells them "black nose", "ha cou",
+  "haus" and "paper clip". Single-word probes for `blacknose`, `haiku` and
+  `paperclip` found nothing. **The screen stratum is 10 claims, not 12, and the
+  headline is 8 of 10 rather than 9 of 12.** This is the third instance of the
+  same error family and the worst of them: an exact-term test against an ASR
+  transcript has a systematic false-positive mode, and the only reason it
+  surfaced is that an independent grader read the transcript without the frames.
+- **The external `baseline` binary was still not run**, because it imports URLs
+  and cannot be pointed at a local file. What was graded instead is a
+  transcript-only arm built here by stripping the frames section out of our own
+  report, clearly a stand-in and not the external comparator.
+- **Two claims were worded differently between the arms**, which is my error
+  and makes those two cells non-comparable: the haiku claim said "three" in the
+  ours prompt and dropped it in the baseline prompt, and the promo claim
+  included the "40% off" wording in the ours prompt only. Neither changes a
+  verdict, because both were graded absent in both arms where they were graded
+  at all.
+- **The stand-in still leaks one fact about the other arm.** The stripped
+  report keeps its header line "Frames: 19 selected from 20 candidates", so a
+  baseline grader knows frames existed somewhere. Both graders noticed and
+  neither used it to support a claim, but the next build of this arm should
+  strip the header too.
 - **Three videos, none of them a screencast**, because the screencasts are not
   on this machine. A screencast is where the SCREEN stratum should be largest,
   so this sample is weighted against the result it produced. Widening it was
@@ -42,14 +63,27 @@ Run 2026-12-07 under `PROTOCOL.md`, against the keys frozen in `KEYS.md`
 
 ## The result
 
+Corrected after the baseline grading reclassified two claims out of the screen
+stratum. Both arms blind-graded, both columns measured.
+
 | video | SPOKEN ours | SPOKEN baseline | SCREEN ours | SCREEN baseline |
 |---|---|---|---|---|
-| `zjkBMFhNj_g` Karpathy, 59.8m | 8/8 | 8/8 | **5/6** | 0/6 by construction |
-| `rBpaUICxEhk` Watts, 4.0m | 4/4 | 4/4 | **1/2** | 0/2 by construction |
-| `zQnBQ4tB3ZA` TypeScript, 2.4m | 4/4 | 4/4 | **3/4** | 0/4 by construction |
-| **total** | **16/16** | **16/16** | **9/12** | **0/12** |
+| `zjkBMFhNj_g` Karpathy, 59.8m | 8/8 | 8/8 | **4/4** | 0/4 |
+| `rBpaUICxEhk` Watts, 4.0m | 4/4 | 4/4 | **1/2** | 0/2 |
+| `zQnBQ4tB3ZA` TypeScript, 2.4m | 4/4 | 4/4 | **3/4** | 0/4 |
+| **total** | **16/16** | **16/16** | **8/10** | **0/10** |
 
-Zero contradictions in our arm.
+**Zero contradictions in either arm.** That is worth as much as the coverage
+column: a transcript-only reader handed ten claims about on-screen content, six
+of them concerning a well-known talk whose slides are widely reproduced,
+invented nothing. Every one of the ten came back "absent" with a reason, and
+one grader explicitly listed the greps it ran to be sure. The failure mode this
+protocol most feared on the baseline side did not appear.
+
+The two reclassified claims (blacknose dace, paperclip haikus) move to the
+spoken stratum, where both arms carry the same transcript and both graders
+found them in the narration. They are excluded from the totals above rather
+than counted for both, because their wording differed between the two arms.
 
 ### Blind grading agrees with the direct check on all 28 claims
 
@@ -94,10 +128,10 @@ image tokens each.
 | `zQnBQ4tB3ZA` | 19 | 3,724 | 2,324 | 6,048 |
 | **total** | **97** | **19,012** | **28,993** | **48,005** |
 
-Frames are **40% of the reader cost** on these three videos and they deliver 9
-facts the transcript does not contain. That is **2,113 image tokens per
-screen-only fact**, which is the first per-unit price this series has been able
-to quote for frames at all.
+Frames are **40% of the reader cost** on these three videos and they deliver 8
+facts a blind reader could not get from the transcript. That is **2,377 image
+tokens per screen-only fact**, which is the first per-unit price this series
+has been able to quote for frames at all.
 
 ## The uneven part, which is the useful part
 
@@ -106,7 +140,7 @@ The price per screen fact is not close to uniform:
 | video | image tokens | screen facts delivered | tokens per fact |
 |---|---|---|---|
 | `zQnBQ4tB3ZA` TypeScript | 3,724 | 3 | **1,241** |
-| `zjkBMFhNj_g` Karpathy | 7,840 | 5 | 1,568 |
+| `zjkBMFhNj_g` Karpathy | 7,840 | 4 | 1,960 |
 | `rBpaUICxEhk` Watts | 7,448 | 1 | **7,448** |
 
 **The Watts video spends the most on frames and has almost nothing on screen to
@@ -167,9 +201,9 @@ talk, and at equal budget it loses.
 
 | run | frames | size | image | text | total | screen facts delivered |
 |---|---|---|---|---|---|---|
-| shipped default | 40 | 512x288 | 7,840 | 23,418 | 31,258 | **5 of 6**, 3 of them needing an upscale to read |
-| same frames, larger | 40 | 1024x576 | 31,457 | 23,454 | 54,911 | 5 of 6, **all crisp** |
-| budget-neutral | 10 | 1024x576 | 7,864 | 21,855 | **29,719** | **1 of 6** |
+| shipped default | 40 | 512x288 | 7,840 | 23,418 | 31,258 | **4 of 4**, 3 of them needing an upscale to read |
+| same frames, larger | 40 | 1024x576 | 31,457 | 23,454 | 54,911 | 4 of 4, **all crisp** |
+| budget-neutral | 10 | 1024x576 | 7,864 | 21,855 | **29,719** | **1 of 4** |
 
 At 1024 the leaderboard is fully legible: every MMLU value, every license
 string and every model name reads without any crop or upscale. That half of the
@@ -195,7 +229,7 @@ Settles, within three videos:
 
 - The default path's frames deliver screen-only content that a transcript-only
   reader cannot reach: 9 facts, zero contradictions.
-- The price of that content is 2,113 image tokens per fact on average, and
+- The price of that content is 2,377 image tokens per fact on average, and
   varies 6-fold across videos.
 - The variation tracks content, not duration: a 2.4-minute explainer is the
   cheapest per fact and a 4-minute talking-head animation is the most expensive.

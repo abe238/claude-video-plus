@@ -83,11 +83,18 @@ and should be read both ways:
 **Partly answered on 2026-12-07.** That frozen summary benchmark now exists at
 `../2026-12-summary-coverage/`, with claim keys hash-frozen before any arm ran
 and a screen stratum authored from a selector-independent uniform sweep rather
-than from our own frames. On three videos it finds 9 of 12 screen-only facts
-delivered by the default path against 0 of 12 reachable without frames, while
-the spoken stratum ties 16/16, at 2,113 image tokens per screen-only fact. So
-the default path's value is no longer unmeasured, though it is measured on
-three videos, none of them a screencast, and without the blind reader step.
+than from our own frames. Both arms were blind-graded by independent readers.
+On three videos the default path delivers **8 of 10 screen-only facts against
+0 of 10** for a transcript-only arm, the spoken stratum ties 16/16, and there
+are zero contradictions on either side, at 2,377 image tokens per screen-only
+fact. So the default path's value is no longer unmeasured.
+
+Two caveats that belong next to that number: the stratum started at 12 and was
+corrected to 10 because the baseline grading showed two "screen-only" claims
+were spoken (the ASR spells them "black nose" and "ha cou", which defeated an
+exact-term probe), and three of the eight delivered facts were not legible to
+the grader at the shipped 512x288 without cropping and upscaling the frame.
+Three videos, none of them a screencast.
 
 **Run on 2026-12-07; it is half right.** See "The resolution arithmetic,
 finally measured" in `../2026-12-summary-coverage/RESULTS.md`. On the Karpathy
