@@ -46,6 +46,27 @@ QUESTION_TERM_WEIGHT = 2
 FUZZY_MIN_LEN = 5
 FRAME_DEDUPE_SECONDS = 20.0
 CHAPTER_FRAME_OFFSET = 10.0
+# Frame width. 512 is enough to see what a shot IS; it is not enough to READ
+# small on-screen text. Measured 2026-12 (docs/benchmarks/2026-12-default-mode/
+# RESULTS.md): handed the exact correct frame at 512, a reader could not recover
+# a 4-digit port, a "147 points, 76 comments" line, or a leaderboard rating;
+# all three read correctly at 1024. So the frames whose whole purpose is
+# carrying text get 1024, and the rest stay cheap. A 1024px frame costs 4x a
+# 512px one (786 vs 197 image tokens), which is why this is targeted and not
+# a global bump: few large frames beat many small ones only when the large
+# ones are the ones with something to read.
+FRAME_WIDTH = 512
+TEXT_FRAME_WIDTH = 1024
+# Reasons whose frames exist because the evidence is TEXT on screen.
+# numeric-guard: a span the question's numbers point at, which is where tables,
+# prices and leaderboards live. deictic-cue: the speaker pointed at something
+# and never named it, so the pixels carry the answer.
+TEXT_BEARING_REASONS = frozenset({"numeric-guard", "deictic-cue"})
+# Image tokens scale with pixel COUNT, so doubling the width costs 4x, not 2x.
+# fit_frame_budget counts frames, not pixels, so a text frame spends 4 of its
+# slots. Without this the reader token cap silently overruns the moment a
+# question pulls in a few guard frames.
+TEXT_FRAME_SLOTS = (TEXT_FRAME_WIDTH // FRAME_WIDTH) ** 2
 # Reader evidence-token cap is ~26.5k; stay under it with rough estimates
 # (~4 chars/token, ~250 tokens per 512px frame) plus headroom.
 EVIDENCE_TOKEN_CAP = 25000
@@ -63,6 +84,19 @@ DEICTIC_RE = re.compile(
 )
 NUMERIC_RE = re.compile(
     r"[$][0-9]|[0-9]+(\.[0-9]+)?%|per million|[0-9,]+ tokens|[0-9]+ (minutes?|seconds?)"
+)
+# NUMERIC_RE searches the TRANSCRIPT, which is exactly why it cannot rescue the
+# hardest questions: a port number in an address bar, a points-and-comments
+# count on a card, an Elo rating in a table are never spoken, so no transcript
+# span is ever flagged and no guard frame is pinned. Measured 2026-12: all
+# three of those were missed for that reason. When the QUESTION asks for an
+# exact value, the frames become the only possible source, so they are read at
+# text width even where the transcript has nothing to point at.
+QUESTION_WANTS_EXACT_RE = re.compile(
+    r"\bhow many\b|\bhow much\b|\bwhat (?:number|port|version|rating|score|count|price|value)\b"
+    r"|\bexact(?:ly| spelling| title| name| value)?\b|\bspelled\b|\bwhat is the full\b"
+    r"|\bwhich version\b|\bwhat does .{0,30}\b(?:say|read)\b",
+    re.I,
 )
 
 FACETS = {
@@ -225,11 +259,12 @@ def fit_frame_budget(transcript_chars: int, max_frames: int) -> int:
     return min(max_frames, max(MIN_FRAMES, remaining // TOKENS_PER_FRAME))
 
 
-def extract_frame(video_path: str, ts: float, path: Path) -> bool:
+def extract_frame(video_path: str, ts: float, path: Path,
+                  width: int = FRAME_WIDTH) -> bool:
     result = run_bounded(
         ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
          "-ss", f"{ts:.2f}", "-i", str(video_path),
-         "-frames:v", "1", "-vf", "scale=512:-2", "-q:v", "4", str(path)],
+         "-frames:v", "1", "-vf", f"scale={width}:-2", "-q:v", "4", str(path)],
         # ffmpeg echoes the input path in its output, so a non-ASCII filename
         # under a cp949/eucJP locale would crash this decode even though we
         # only read the return code. Diagnostic: replace, never raise.
@@ -537,21 +572,69 @@ def compile_evidence(vtt_path: str, video_path: str, info_path: str,
     # The cap shrinks when the transcript already eats most of the token budget.
     transcript_chars = sum(len(text) for _, _, text in blocks)
     max_frames = fit_frame_budget(transcript_chars, max_frames)
-    kept: list[tuple] = []
+    selected: list[tuple] = []
     for ts, reason, cht in frame_specs:
-        if any(abs(ts - k[0]) < FRAME_DEDUPE_SECONDS for k in kept):
+        if any(abs(ts - k[0]) < FRAME_DEDUPE_SECONDS for k in selected):
             continue
-        kept.append((ts, reason, cht))
-        if len(kept) >= max_frames:
+        selected.append((ts, reason, cht))
+        if len(selected) >= max_frames:
             break
+
+    # Which of the frames we are actually keeping have to be readable?
+    # Decided AFTER selection, never from the proposed list: a deictic cue that
+    # loses the dedupe never reaches the reader, and treating it as present
+    # suppressed the upgrade on exactly the question that needed it (a port
+    # number read from an address bar, measured 2026-12).
+    text_idx = {i for i, (_, reason, _) in enumerate(selected)
+                if reason in TEXT_BEARING_REASONS}
+    # MEASURED DEAD END, kept as a comment so nobody rebuilds it: promoting the
+    # first N frames to text width on an exact-value question made things WORSE.
+    # On the port-number case it bought 3 readable frames at 00:40, 03:00 and
+    # 04:53 while the address bar is at 11:36, trading the coverage that had at
+    # least captured the right moment for legibility in the wrong places. Score
+    # went 1/6 to 1/6 and the right frame disappeared. Promotion has to follow
+    # relevance, which this function does not know; what it can do is tell the
+    # reader, which happens below.
+    needs_reread = (
+        not text_idx
+        and bool(QUESTION_WANTS_EXACT_RE.search(question or ""))
+    )
+
+    # Weighted trim: a 1024px frame is 4 image-token slots, so honour the cap in
+    # pixels rather than in frame count. Drop from the end, which is lowest
+    # priority, and never drop to zero frames.
+    kept: list[tuple] = []
+    slots = 0
+    for i, (ts, reason, cht) in enumerate(selected):
+        bearing = i in text_idx
+        cost = TEXT_FRAME_SLOTS if bearing else 1
+        if kept and slots + cost > max_frames:
+            continue
+        kept.append((ts, reason, cht, bearing))
+        slots += cost
     kept.sort(key=lambda k: k[0])
+
+    if needs_reread:
+        # The question wants an exact on-screen value and nothing in the
+        # transcript points at one, so these frames are the only source and
+        # they are at the cheap width. Measured: a 4-digit port, a
+        # points-and-comments line and a leaderboard rating were all illegible
+        # at 512px and all read at 1024. Say so, with the exact command, rather
+        # than letting the reader squint and guess.
+        retrieval_notes.append(
+            "this question asks for an exact on-screen value and the transcript "
+            "does not contain one; frames here are 512px, which cannot resolve "
+            "small text. Identify the moment that shows it, then re-run with "
+            "--timestamps <MM:SS> --resolution 1024 to read it"
+        )
 
     frames_dir = out_dir / "frames"
     frames_dir.mkdir(exist_ok=True)
     frame_entries: list[dict] = []
-    for ts, reason, cht in kept:
+    for ts, reason, cht, text_bearing in kept:
         path = frames_dir / f"t{int(ts) // 60:02d}m{int(ts) % 60:02d}s.jpg"
-        if extract_frame(video_path, ts, path):
+        width = TEXT_FRAME_WIDTH if text_bearing else FRAME_WIDTH
+        if extract_frame(video_path, ts, path, width=width):
             frame_entries.append({
                 "t_start": fmt_ts(ts), "t_end": fmt_ts(ts), "chapter": cht,
                 "modalities": ["frame"], "reason": reason, "score": None,

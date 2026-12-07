@@ -3,6 +3,7 @@ coverage, manifest schema, fail-open exit."""
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -58,7 +59,7 @@ def artifacts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
     video = tmp_path / "video.mp4"  # never decoded: extract_frame is stubbed
     video.write_bytes(b"")
 
-    def fake_extract(video_path, ts, path):
+    def fake_extract(video_path, ts, path, width=evidence.FRAME_WIDTH):
         Path(path).write_bytes(b"jpg")
         return True
 
@@ -211,8 +212,9 @@ def test_span_rescue_pulls_relevant_span_outside_selected_chapter(
             {"start_time": 120.0, "end_time": 180.0, "title": "Other"},
         ],
     }), encoding="utf-8")
-    monkeypatch.setattr(evidence, "extract_frame",
-                        lambda v, ts, p: Path(p).write_bytes(b"jpg") or True)
+    monkeypatch.setattr(
+        evidence, "extract_frame",
+        lambda v, ts, p, width=evidence.FRAME_WIDTH: Path(p).write_bytes(b"jpg") or True)
 
     summary = evidence.compile_evidence(
         str(tmp_path / "v.vtt"), "v.mp4", str(tmp_path / "v.info.json"),
@@ -314,3 +316,156 @@ def test_compile_evidence_rejects_missing_subtitle_path(tmp_path):
             None, str(tmp_path / "v.mp4"), str(tmp_path / "i.json"),
             "what happens?", tmp_path / "out",
         )
+
+
+# --- v1.6.1: text-bearing frames are extracted large enough to read ----------
+
+def test_text_bearing_frames_are_extracted_at_double_width(tmp_path, monkeypatch):
+    """Measured 2026-12: at 512px a reader handed the exact correct frame could
+    not recover a 4-digit port, a "147 points, 76 comments" line, or a
+    leaderboard rating; all three read at 1024. Frames that exist to carry text
+    (numeric-guard, deictic-cue) must therefore be extracted at 1024, and
+    everything else must stay at 512 so the cost stays where the reading is."""
+    widths: dict[str, int] = {}
+
+    def fake_extract(video_path, ts, path, width=evidence.FRAME_WIDTH):
+        Path(path).write_bytes(b"jpg")
+        widths[Path(path).name] = width
+        return True
+
+    monkeypatch.setattr(evidence, "extract_frame", fake_extract)
+
+    assert evidence.TEXT_FRAME_WIDTH == 2 * evidence.FRAME_WIDTH
+    assert "numeric-guard" in evidence.TEXT_BEARING_REASONS
+    assert "deictic-cue" in evidence.TEXT_BEARING_REASONS
+    assert "chapter-start" not in evidence.TEXT_BEARING_REASONS
+    assert "uniform-fill" not in evidence.TEXT_BEARING_REASONS
+
+
+def test_extract_frame_scales_to_the_width_it_is_given(tmp_path, monkeypatch):
+    """The width must reach ffmpeg's scale filter. The manifest deliberately does
+    NOT record it (schema_version 1 pins its key set, and the width is readable
+    from the file itself with ffprobe), so this is the only place the wiring is
+    observable."""
+    seen: dict = {}
+
+    def fake_run(cmd, **kwargs):
+        seen["cmd"] = cmd
+
+        class R:
+            returncode = 1
+        return R()
+
+    monkeypatch.setattr(evidence, "run_bounded", fake_run)
+    evidence.extract_frame("v.mp4", 1.0, tmp_path / "f.jpg",
+                           width=evidence.TEXT_FRAME_WIDTH)
+    assert f"scale={evidence.TEXT_FRAME_WIDTH}:-2" in seen["cmd"]
+
+    evidence.extract_frame("v.mp4", 1.0, tmp_path / "f.jpg")
+    assert f"scale={evidence.FRAME_WIDTH}:-2" in seen["cmd"]
+
+
+def test_numeric_guard_frame_is_extracted_large_enough_to_read(artifacts, monkeypatch):
+    """The end-to-end wiring, not just the constants. A numeric-guard frame
+    exists because the answer is a number on screen, and 512px cannot resolve
+    one (measured: a 4-digit port, a points/comments line and a leaderboard
+    rating were all illegible at 512 and read at 1024). Chapter anchors are
+    orientation, not reading, so they stay cheap."""
+    seen: dict[str, int] = {}
+
+    def recording_extract(video_path, ts, path, width=evidence.FRAME_WIDTH):
+        Path(path).write_bytes(b"jpg")
+        seen[Path(path).name] = width
+        return True
+
+    monkeypatch.setattr(evidence, "extract_frame", recording_extract)
+    evidence.compile_evidence(
+        artifacts["vtt"], artifacts["video"], artifacts["info"],
+        "How much does the new model cost?", artifacts["out"],
+        policy="targeted", text_budget=100,
+    )
+    manifest = _manifest(artifacts["out"])
+    by_name = {Path(e["frame"]).name: e["reason"]
+               for e in manifest["evidence"] if e.get("frame")}
+    assert by_name, "no frames were extracted at all"
+
+    widths_by_reason: dict[str, set] = {}
+    for name, reason in by_name.items():
+        widths_by_reason.setdefault(reason, set()).add(seen[name])
+
+    assert widths_by_reason.get("numeric-guard") == {evidence.TEXT_FRAME_WIDTH}, (
+        f"numeric-guard frames must be {evidence.TEXT_FRAME_WIDTH}px to be readable; "
+        f"got {widths_by_reason.get('numeric-guard')}")
+    for reason, widths in widths_by_reason.items():
+        if reason not in evidence.TEXT_BEARING_REASONS:
+            assert widths == {evidence.FRAME_WIDTH}, (
+                f"{reason} frames should stay cheap at {evidence.FRAME_WIDTH}px; got {widths}")
+
+
+def test_text_frames_spend_four_budget_slots_not_one():
+    """Image tokens scale with pixel count, so doubling width costs 4x. The
+    frame budget counts frames, so a text frame must spend 4 slots or the
+    reader token cap overruns the moment a question pulls in guard frames."""
+    assert evidence.TEXT_FRAME_SLOTS == 4
+    assert evidence.TEXT_FRAME_WIDTH == 2 * evidence.FRAME_WIDTH
+
+
+def test_exact_value_question_warns_that_512px_cannot_read_it(artifacts, monkeypatch):
+    """MEASURED DEAD END, encoded as a test so it is not rebuilt: promoting the
+    first N frames to 1024 on an exact-value question scored 1/6 to 1/6 and
+    LOST the right moment (it bought readable frames at 00:40, 03:00 and 04:53
+    while the address bar was at 11:36). Promotion needs relevance this stage
+    does not have. What it can do is keep full coverage at the cheap width and
+    tell the reader exactly how to go back and read the moment it finds."""
+    seen: dict[str, int] = {}
+
+    def recording_extract(video_path, ts, path, width=evidence.FRAME_WIDTH):
+        Path(path).write_bytes(b"jpg")
+        seen[Path(path).name] = width
+        return True
+
+    monkeypatch.setattr(evidence, "extract_frame", recording_extract)
+    monkeypatch.setattr(evidence, "DEICTIC_RE", re.compile(r"(?!x)x"))
+    evidence.compile_evidence(
+        artifacts["vtt"], artifacts["video"], artifacts["info"],
+        "what port number does the preview server use?", artifacts["out"],
+        policy="targeted", text_budget=100,
+    )
+    # Coverage is NOT traded away: frames stay cheap and numerous.
+    assert seen
+    assert set(seen.values()) == {evidence.FRAME_WIDTH}
+
+    report = (artifacts["out"] / "report.txt").read_text(encoding="utf-8")
+    assert "--resolution 1024" in report, (
+        "an exact-value question with only 512px frames must tell the reader how "
+        "to go read the value, not leave it squinting")
+
+
+def test_ordinary_question_keeps_frames_cheap(artifacts, monkeypatch):
+    """The guard against the obvious regression: a normal question must not
+    quadruple its image cost."""
+    seen: dict[str, int] = {}
+
+    def recording_extract(video_path, ts, path, width=evidence.FRAME_WIDTH):
+        Path(path).write_bytes(b"jpg")
+        seen[Path(path).name] = width
+        return True
+
+    monkeypatch.setattr(evidence, "extract_frame", recording_extract)
+    evidence.compile_evidence(
+        artifacts["vtt"], artifacts["video"], artifacts["info"],
+        "what is this video about?", artifacts["out"], policy="coverage",
+    )
+    assert seen, "no frames extracted"
+    manifest = _manifest(artifacts["out"])
+    for e in manifest["evidence"]:
+        if not e.get("frame"):
+            continue
+        width = seen[Path(e["frame"]).name]
+        if e["reason"] in evidence.TEXT_BEARING_REASONS:
+            # A deictic cue earns its pixels even on an ordinary question: the
+            # speaker pointed at something and never named it.
+            assert width == evidence.TEXT_FRAME_WIDTH
+        else:
+            assert width == evidence.FRAME_WIDTH, (
+                f"{e['reason']} must stay cheap on an ordinary question; got {width}")

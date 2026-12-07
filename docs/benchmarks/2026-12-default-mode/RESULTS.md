@@ -118,6 +118,46 @@ Six readable frames cost less than 48 unreadable ones. The lever was never how
 many frames to send; it is sending few enough that each can be large enough to
 read.
 
+## Candidate measurement: raising resolution did not move the score
+
+v1.6.1 made `numeric-guard` and `deictic-cue` frames 1024px. Re-run of the same
+six questions, same blind protocol:
+
+| arm | factual | fully correct | abstained | hallucinated |
+|---|---|---|---|---|
+| v1.6.0 evidence (512px) | 2/12 | 1/6 | 5 | 0 |
+| v1.6.1 candidate (1024px text frames) | 2/12 | 1/6 | 5 | 0 |
+
+No change. Total cost over the six questions went slightly DOWN, 64,900 to
+63,862 reader tokens, so the legibility was free, but it bought no answers.
+
+**Why**, from the readers' own notes: the remaining failures are not blurry
+frames, they are missing moments. The chapter card, the README paper title, the
+Hacker News card and the leaderboard slide were never extracted at all. Only
+one failure (the port number) had the right moment captured and unreadable, and
+the guard did not fire there because the port is never spoken.
+
+### A dead end worth recording
+
+An intermediate build promoted the first N frames to 1024 whenever the question
+asked for an exact value and the transcript held no anchor. It was built,
+measured, and reverted:
+
+| | frames | widths | result |
+|---|---|---|---|
+| before promotion | 12 | all 512 | right moment captured (11:36) but illegible |
+| with promotion | 3 | all 1024 | readable frames at 00:40, 03:00, 04:53; right moment gone |
+
+Same score, worse evidence. Trading coverage for legibility without knowing
+which frame holds the answer is a net loss. Promotion needs relevance, which
+the frame stage does not have.
+
+What shipped instead: keep full coverage at the cheap width, and when an
+exact-value question has no transcript anchor, tell the reader in the report to
+re-run with `--timestamps <MM:SS> --resolution 1024` on the moment it finds.
+That is a two-step path to a correct answer rather than a one-step path to a
+confident wrong one.
+
 ## What shipped in this release
 
 Two instruction changes, both backed by the measurements above, and no change to

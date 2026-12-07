@@ -2,6 +2,40 @@
 
 All notable changes to `/watch` are documented here.
 
+## [1.6.1] — 2026-12-07
+
+Evidence mode now extracts text-bearing frames large enough to read, and says
+so when it cannot. **This did not move the screen-evidence score** (1 of 6
+before, 1 of 6 after). It fixes legibility; the remaining failures are frame
+selection, which this release does not touch.
+
+### Changed
+- **`numeric-guard` and `deictic-cue` frames extract at 1024px** instead of
+  512. Those two reasons exist because the evidence is text on screen, and
+  512px cannot resolve small text: measured, a 4-digit port, a
+  "147 points, 76 comments" line and a leaderboard rating were all illegible at
+  512 in the correct frame and all read at 1024. Other frames stay at 512.
+- **The frame budget now counts pixels, not frames.** Image tokens scale with
+  area, so a 1024px frame spends 4 budget slots. Without this the reader token
+  cap overran as soon as a question pulled in guard frames.
+- **An exact-value question with no transcript anchor now says so.** When the
+  question asks for a number, port, rating or exact spelling and nothing in the
+  transcript points at one, the report tells the reader to re-run with
+  `--timestamps <MM:SS> --resolution 1024` on the moment it identifies.
+
+### Measured dead end, recorded so it is not rebuilt
+Promoting the first N frames to 1024 on an exact-value question was built,
+measured and reverted. It scored 1 of 6 before and after while LOSING the right
+moment: on the port-number question it bought three readable frames at 00:40,
+03:00 and 04:53 while the address bar is at 11:36. Trading coverage for
+legibility without knowing which frame holds the answer is a net loss. The
+comment and a test in `tests/test_evidence.py` both record this.
+
+### Honest state
+The screen-evidence benchmark stands at 1 of 6 for this skill and 0 of 6 for a
+transcript-only tool. Four of the five failures are moments the selector never
+captured. Resolution is no longer the blocker; selection is.
+
 ## [1.6.0] — 2026-12-07
 
 A measurement release. No frame-engine code changed; two instruction changes
