@@ -89,12 +89,17 @@ On three videos the default path delivers **8 of 10 screen-only facts against
 are zero contradictions on either side, at 2,377 image tokens per screen-only
 fact. So the default path's value is no longer unmeasured.
 
-Two caveats that belong next to that number: the stratum started at 12 and was
-corrected to 10 because the baseline grading showed two "screen-only" claims
-were spoken (the ASR spells them "black nose" and "ha cou", which defeated an
-exact-term probe), and three of the eight delivered facts were not legible to
-the grader at the shipped 512x288 without cropping and upscaling the frame.
-Three videos, none of them a screencast.
+A fourth video, a 4-minute screencast cut, was added the same day and brings
+the totals to **11 of 16 screen facts against 0 of 16**, spoken 20/20, zero
+contradictions on either side.
+
+Two caveats belong next to those numbers. The stratum was corrected downward
+once already, because the baseline grading showed two "screen-only" claims were
+spoken (the ASR spells them "black nose" and "ha cou", which defeated an
+exact-term probe). And **legibility, not selection, is now the binding
+constraint**: on the screencast every screen fact the grader recovered required
+cropping and upscaling the frame with ffmpeg, and one value stayed unreadable
+at 16x and became crisp only when the clip was re-run at 1024x576.
 
 **Run on 2026-12-07; it is half right.** See "The resolution arithmetic,
 finally measured" in `../2026-12-summary-coverage/RESULTS.md`. On the Karpathy

@@ -47,13 +47,14 @@ Run 2026-12-07 under `PROTOCOL.md`, against the keys frozen in `KEYS.md`
   baseline grader knows frames existed somewhere. Both graders noticed and
   neither used it to support a claim, but the next build of this arm should
   strip the header too.
-- **Three videos, none of them a screencast**, because the screencasts are not
-  on this machine. A screencast is where the SCREEN stratum should be largest,
-  so this sample is weighted against the result it produced. Widening it was
-  attempted on 2026-12-07 and stopped at the first request: fetching
-  `ZW6d_2rwcdk` returned `HTTP Error 429: Too Many Requests` on the subtitle
-  track, and the standing rule is to stop on a 429 rather than retry. The
-  sample is three videos because of that, not because three was judged enough.
+- **On the screencast, 512x288 is too small to read.** Every screen fact the
+  grader recovered there, it recovered by cropping and upscaling the frame with
+  ffmpeg, and one value stayed unreadable at 16x. See "The screencast case".
+- **Four videos, and the fourth is a 4-minute cut rather than a whole
+  screencast.** Fetching a full one returned `HTTP Error 429: Too Many
+  Requests` and the standing rule is to stop on a 429, so the screencast
+  evidence is a clip that already existed on this machine for another
+  experiment.
 - **Two false SCREEN claims nearly entered the key set.** Raw substring matching
   against the caption file reported `12 days`, `140 gigabytes` and `100,000` as
   absent when all three are spoken, because YouTube writes cue tags between
@@ -71,7 +72,8 @@ stratum. Both arms blind-graded, both columns measured.
 | `zjkBMFhNj_g` Karpathy, 59.8m | 8/8 | 8/8 | **4/4** | 0/4 |
 | `rBpaUICxEhk` Watts, 4.0m | 4/4 | 4/4 | **1/2** | 0/2 |
 | `zQnBQ4tB3ZA` TypeScript, 2.4m | 4/4 | 4/4 | **3/4** | 0/4 |
-| **total** | **16/16** | **16/16** | **8/10** | **0/10** |
+| `ZW6d_2rwcdk` screencast cut, 4.0m | 4/4 | 4/4 | **3/6** | 0/6 |
+| **total** | **20/20** | **20/20** | **11/16** | **0/16** |
 
 **Zero contradictions in either arm.** That is worth as much as the coverage
 column: a transcript-only reader handed ten claims about on-screen content, six
@@ -132,6 +134,55 @@ Frames are **40% of the reader cost** on these three videos and they deliver 8
 facts a blind reader could not get from the transcript. That is **2,377 image
 tokens per screen-only fact**, which is the first per-unit price this series
 has been able to quote for frames at all.
+
+## The screencast case, which changes the conclusion
+
+The first run had no screencast and said so as its main limitation. The fix did
+not need YouTube: the 240-second 1280x720 cut of `ZW6d_2rwcdk` built for the
+cap experiment was already on this machine. Keys in `KEYS-SCREENCAST.md`,
+authored by reading the whole 107-cue transcript rather than grepping it, which
+is the correction for the ASR failure above. Both arms blind-graded.
+
+| arm | spoken | screen | contradictions | frames | total tokens |
+|---|---|---|---|---|---|
+| ours, 512x288 | 4/4 | **3/6** | 0 | 17 | 5,946 |
+| transcript-only | 4/4 | **0/6** | 0 | 0 | 1,593 |
+
+The screen stratum is 6 claims on 4 minutes, the densest of the four videos, so
+the assumption that frames pay most on screencasts survives contact with a
+measurement. **What does not survive is the frame size.**
+
+**Every screen fact this grader recovered, it recovered by running ffmpeg.** It
+cropped and upscaled the GitHub header, the URL bar and the plan pane before it
+could read `leonvanzyl/tip-calculator`, `localhost:4599` or `habit-tracker-v1`,
+and it said so unprompted. On one claim it refused to guess: the composer's
+model indicator is about 5 pixels tall at 512x288, and after a 16x
+nearest-neighbor and a 14x lanczos upscale the grader reported the string as
+"Opus 4.<digit>" with the digit equally consistent with 8 and 5. It marked the
+claim absent rather than pick one.
+
+Re-running the same clip at 1024x576 settles it. The URL bar reads
+`localhost:4599/tip-calculator.html` and the composer reads `Opus 4.8` and
+`High`, both crisp, with no cropping and no upscaling at all.
+
+| run | frames | size | image | text | total | screen |
+|---|---|---|---|---|---|---|
+| shipped default | 17 | 512x288 | 3,342 | 2,604 | 5,946 | 3/6, all three via ffmpeg |
+| larger | 17 | 1024x576 | 13,369 | 2,620 | **15,989** | the two unreadable values become legible unaided |
+
+So the resolution finding is not uniform across content, and that is the useful
+part. On the slide talk, 1024 bought crispness for three facts a determined
+reader could already extract. **On the screencast it is the difference between
+a value existing and not existing**, because UI chrome, URL bars, status lines
+and editor gutters are rendered at a size that does not survive a 2.5x
+downscale. A screencast is the commonest video a coding agent is handed.
+
+The other two misses are sampling, not resolution, and one of them is
+informative: the grader found the `#7 Planning Mode` and `#8 Managing Multiple
+Projects & Sessions` chapter cards fully rendered in the shipped frames, and
+caught `#6` mid-typing-animation reading only "Test_". The tool does catch
+chapter cards on a 4-minute clip. It is the 22-minute run that cannot, which is
+the density result already closed in `../2026-12-default-mode/FRAME-DENSITY.md`.
 
 ## The uneven part, which is the useful part
 
@@ -240,10 +291,16 @@ Settles, within three videos:
   1024x576 fixes legibility, and at equal budget it costs four of five screen
   facts.
 
+- On a screencast the shipped 512x288 is below the legibility floor for UI
+  chrome. That is the sharpest actionable result here, and it is content-
+  dependent: the same change is a 4x cost for marginal gain on a slide talk.
+
 Does not settle:
 
-- Anything about screencasts, which are absent from this sample and are the
-  main case.
+- Whole screencasts. The fourth video is a 4-minute cut.
+- What the right content-aware rule is. "Detect a screencast and raise
+  resolution" is the obvious shape and is exactly the kind of visual classifier
+  this series has rejected three times on measurement.
 - Whether a content-aware budget can keep the 9 and drop the frames around
   them. That is the obvious next candidate, and on this series' record the
   prior should be that it fails.
