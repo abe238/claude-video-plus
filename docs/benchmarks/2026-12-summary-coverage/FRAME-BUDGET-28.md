@@ -1,9 +1,19 @@
 # A frame budget of 28: the first efficiency candidate that survived (2026-12-07)
 
-Status: **not shipped. Recommended for the review gate.** Every previous
-candidate in this series was disqualified by its own measurement. This one was
-not, and that is precisely why it should go through the council rather than
-straight into the default path.
+Status: **REJECTED by council the same day. Do not ship.** See
+`COUNCIL-BUDGET-28.md`.
+
+The short reason: `max_frames` is not an output cap. It drives candidate
+generation and the coverage floor, so lowering it to 28 raises
+`floor_interval` on the 59.8-minute talk from 119.6s to **448.5s** and on the
+22-minute screencast from 44.0s to **165.2s**, reopening the exact hole the v2
+coverage work closed. The giveaway was in the table below and I missed it: the
+talk returns **22 frames against a cap of 28**, six below the cap, because the
+floor stopped generating candidates. The blind grading was real; it simply
+cannot tell "the extra frames were unnecessary" from "the grid moved and
+landed somewhere equally good".
+
+The measurement below is left unedited as the record of what was tested.
 
 ## Where the idea came from
 

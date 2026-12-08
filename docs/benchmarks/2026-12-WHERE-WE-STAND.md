@@ -56,14 +56,35 @@ path, `2026-12-summary-coverage/RESULTS.md` for the default-path accuracy.
 - **Four videos, one of them a 4-minute cut.** Widening the corpus hit a
   YouTube 429 and stopped there, per the standing rule.
 
-## The first candidate that survived its own measurement
+## Why the default path cannot win on tokens, and the sixth rejection
 
-A frame budget of 28, derived from the control run showing upstream samples 19
-frames on the talk where we sample 40. Graded blind against the already-frozen
-keys: **27% fewer image tokens across four videos and not one of 36 blind
-verdicts moved.** Not shipped; it is a selection change and goes to the
-council. Details and the reasons for caution in
-`2026-12-summary-coverage/FRAME-BUDGET-28.md`.
+**The 2.0x is arithmetic, not a tuning gap.** Across the corpus our *text
+alone* is 86,596 tokens against the transcript-only baseline's 64,459
+**total** (`2026-12-default-mode/RESULTS.md:396-398`). We are over the line
+before a single frame is counted, so no frame-side change of any size can make
+the default path cheaper than that comparator. Only routing a question to
+evidence mode can, and there we are already 29% below it.
+
+Every frame-budget experiment in this series was aimed at a target that cannot
+be reached that way. The last of them makes the point:
+
+A **28-frame budget**, derived from the control's 19-versus-40 observation,
+graded blind against the already-frozen keys: 27% fewer image tokens across
+four videos, and not one of 36 verdicts moved. It went to the council and was
+**rejected the same day**. `max_frames` is not an output cap; it drives
+candidate generation, so 28 raises `floor_interval` on the 59.8-minute talk
+from 119.6s to 448.5s and reopens the coverage hole the v2 work closed. The
+giveaway was in my own table: the talk returned 22 frames against a cap of 28,
+six below the cap, because the floor had stopped producing candidates. A tie
+in blind grading cannot distinguish "the frames were unnecessary" from "the
+grid moved and got lucky". See `2026-12-summary-coverage/COUNCIL-BUDGET-28.md`.
+
+What both reviewers proposed instead is the real candidate: **separate
+candidate supply from delivery.** Leave `auto_fps` and the coverage floor
+alone, decouple `floor_interval` from the budget, and cap only the survivors
+after dedup. That cuts reader images without changing which moments are ever
+considered, which is the property both this budget and the earlier per-minute
+cap violated.
 
 ## The one lead worth taking next
 
