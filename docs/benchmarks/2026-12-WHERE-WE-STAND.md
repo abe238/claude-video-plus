@@ -56,6 +56,15 @@ path, `2026-12-summary-coverage/RESULTS.md` for the default-path accuracy.
 - **Four videos, one of them a 4-minute cut.** Widening the corpus hit a
   YouTube 429 and stopped there, per the standing rule.
 
+## The first candidate that survived its own measurement
+
+A frame budget of 28, derived from the control run showing upstream samples 19
+frames on the talk where we sample 40. Graded blind against the already-frozen
+keys: **27% fewer image tokens across four videos and not one of 36 blind
+verdicts moved.** Not shipped; it is a selection change and goes to the
+council. Details and the reasons for caution in
+`2026-12-summary-coverage/FRAME-BUDGET-28.md`.
+
 ## The one lead worth taking next
 
 Resolution is content-dependent, and that is new:
