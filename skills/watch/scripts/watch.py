@@ -563,6 +563,12 @@ def main() -> int:
     ap.add_argument("--verify-bundle", help="Verify a portable evidence bundle and exit")
     ap.add_argument("--replay-bundle", help="Replay a verified portable bundle into --out-dir and exit")
     ap.add_argument("--max-frames", type=int, default=None, help="Override frame cap")
+    ap.add_argument(
+        "--output-cap", type=int, default=None,
+        help="Hand the reader at most N frames, without changing which moments "
+             "are considered (unlike --max-frames, which also drives candidate "
+             "selection and the coverage floor). Full-video scans only.",
+    )
     ap.add_argument("--resolution", type=int, default=512, help="Frame width in pixels (default 512)")
     ap.add_argument("--fps", type=float, default=None, help="Override auto-fps")
     ap.add_argument(
@@ -720,6 +726,8 @@ def main() -> int:
         max_frames = configured_cap
     if max_frames is not None and max_frames < 1:
         raise SystemExit("--max-frames must be greater than zero")
+    if args.output_cap is not None and args.output_cap < 1:
+        raise SystemExit("--output-cap must be greater than zero")
     budget_cap = max_frames if max_frames is not None else 100
     cue_timestamps = parse_timestamps(args.timestamps)
 
@@ -1028,6 +1036,11 @@ def main() -> int:
                 dedup=not args.no_dedup,
             )
         else:  # balanced, token-burner
+            # Delivery cap, full-video scans only. A focused --start/--end range
+            # is already dense by construction and has its own budget tiers, and
+            # the council's review of the rejected 28-frame budget was explicit
+            # that a cap must not reach into focus mode or slideshows.
+            delivery_cap = args.output_cap if (start_sec is None and end_sec is None) else None
             frames, frame_meta = extract_scene_or_uniform(
                 video_path,
                 work / "frames",
@@ -1038,6 +1051,7 @@ def main() -> int:
                 start_seconds=start_sec,
                 end_seconds=end_sec,
                 dedup=not args.no_dedup,
+                output_cap=delivery_cap,
             )
 
     if storyboard_fallback and not frames:

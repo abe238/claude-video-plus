@@ -79,12 +79,16 @@ six below the cap, because the floor had stopped producing candidates. A tie
 in blind grading cannot distinguish "the frames were unnecessary" from "the
 grid moved and got lucky". See `2026-12-summary-coverage/COUNCIL-BUDGET-28.md`.
 
-What both reviewers proposed instead is the real candidate: **separate
-candidate supply from delivery.** Leave `auto_fps` and the coverage floor
-alone, decouple `floor_interval` from the budget, and cap only the survivors
-after dedup. That cuts reader images without changing which moments are ever
-considered, which is the property both this budget and the earlier per-minute
-cap violated.
+What both reviewers proposed instead was built the same day and shipped as
+`--output-cap`, off by default: separate candidate supply from delivery, so
+the capped frames are provably a subset of the uncapped ones. It works as
+designed, and the measurement is humbling. A delivery cap of 28 on the talk
+scores **9/12 against the rejected budget's 12/12**, because even-sampling
+evicts the one frame carrying the leaderboard while the budget's shifted grid
+happened to land on it. The largest cap that costs nothing is 32, worth 20% of
+image tokens. **Structural safety bought predictability, not accuracy**, and
+the eviction policy is now the open problem. See
+`2026-12-summary-coverage/DELIVERY-CAP.md`.
 
 ## The one lead worth taking next
 

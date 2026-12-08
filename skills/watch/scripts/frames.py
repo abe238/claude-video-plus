@@ -1019,9 +1019,20 @@ def extract_scene_or_uniform(
     start_seconds: float | None = None,
     end_seconds: float | None = None,
     dedup: bool = True,
+    output_cap: int | None = None,
 ) -> tuple[list[dict], dict]:
     """Prefer scene selection, falling back to uniform only when the video is
     effectively static (fewer than ``SCENE_MIN_FRAMES`` detected shots).
+
+    ``max_frames`` is the CANDIDATE budget: it sizes the coverage floor
+    (``floor_interval``), the gap-fill allowance and the uniform fallback's
+    extraction, so lowering it changes which moments the selector ever looks at.
+    ``output_cap`` is the DELIVERY cap: it trims the survivors and nothing else,
+    so the frames it returns are always a subset of what the same ``max_frames``
+    would have returned on its own. Shrinking reader cost belongs here; the
+    council rejected doing it with ``max_frames`` precisely because that moves
+    the candidate grid (see
+    docs/benchmarks/2026-12-summary-coverage/COUNCIL-BUDGET-28.md).
 
     Scene cuts are detected across the *whole* range (uncapped), near-identical
     frames are dropped (:func:`dedupe_perceptual`, unless ``dedup`` is False),
@@ -1074,6 +1085,8 @@ def extract_scene_or_uniform(
         else:
             deduped, n_dropped = scene_frames, 0
         cap = len(deduped) if max_frames is None else max_frames
+        if output_cap is not None:
+            cap = min(cap, output_cap)
         selected = stamp_frame_names(_even_sample(deduped, cap))
         return selected, {
             "engine": "scene",
@@ -1102,6 +1115,13 @@ def extract_scene_or_uniform(
         n_dropped = before - len(frames)
     elif dedup:
         frames, n_dropped = dedupe_perceptual(frames)
+    # Population BEFORE the delivery trim: candidate_count must describe what
+    # this pass actually looked at, or an output_cap run would report a smaller
+    # candidate population than the same extraction without one, which is the
+    # exact confusion the cap exists to avoid.
+    population = len(frames) + n_dropped
+    if output_cap is not None:
+        frames = _even_sample(frames, min(len(frames), output_cap))
     frames = stamp_frame_names(frames)
     return frames, {
         "engine": "uniform",
@@ -1109,7 +1129,7 @@ def extract_scene_or_uniform(
         # candidate_count describes THIS pass's population (uniform frames before
         # dedup), not scene_count (the rejected scene candidates) — otherwise the
         # report prints "N selected from <N candidates". (fork-watch: asktonybrown.)
-        "candidate_count": len(frames) + n_dropped,
+        "candidate_count": population,
         "deduped_count": n_dropped,
         "selected_count": len(frames),
         "fallback": True,

@@ -5,7 +5,8 @@ using any flag not listed inline there.
 
 ## Frame selection and cost
 
-- `--max-frames N` — override the preset cap for a tighter token budget (e.g. `--max-frames 40`)
+- `--max-frames N` — override the preset cap for a tighter token budget (e.g. `--max-frames 40`). This is the *candidate* budget: it also sizes the coverage floor and the uniform fallback's sampling grid, so lowering it changes which moments the selector ever looks at, and a moment captured at the old value can simply never become a candidate. To hand the reader fewer frames, prefer `--output-cap`.
+- `--output-cap N` — deliver at most N frames without changing which moments are considered. Trims the survivors after selection and dedup, so the result is always a subset of the same run without it. Full-video scans only; it does not touch `--start`/`--end` ranges or slideshows. Measured on a 59.8-minute slide talk: at 32 it kept every graded fact for 20% fewer image tokens, and at 28 it dropped the one frame carrying three of them. Cut cautiously and check the content, not the count.
 - `--resolution W` — frame width in px (default 512; bump to 1024 only if the user needs to read on-screen text — it roughly quadruples image tokens per frame)
 - `--fps F` — override auto-fps (clamped to 2 fps max)
 - `--no-dedup` — keep near-duplicate frames. By default a frame-delta pass drops frames visually near-identical to the previous kept one (held slides, static screen recordings, paused video) so the frame budget goes to distinct content; the report's **Frames** line notes how many were dropped. Pass this only if the user needs every sampled frame (e.g. judging subtle frame-to-frame motion).

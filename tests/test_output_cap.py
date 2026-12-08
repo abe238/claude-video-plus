@@ -1,0 +1,110 @@
+"""Delivery cap: fewer frames handed to the reader, same moments considered.
+
+The council rejected lowering ``max_frames`` to shrink reader cost because that
+constant drives candidate generation and the v2 coverage floor, not just
+delivery: ``floor_interval = max(30.0, duration / int(0.30 * budget))``, so a
+smaller budget makes the selector look at a coarser grid and a moment that
+existed at the old budget can simply never become a candidate. That is the same
+mechanism that disqualified the frames-per-minute cap, where a frame printed as
+``t03m30s`` was a title card in one arm and an IDE in the other.
+
+``output_cap`` is the separated knob. It must change nothing before delivery,
+which gives a property worth pinning: for the same video, an ``output_cap`` run
+and an uncapped run must agree on every candidate the selector found, and the
+capped run's frames must be a SUBSET of the uncapped run's frames by timestamp.
+A subset cannot contain a moment the uncapped run never saw, so the grid-shift
+failure is structurally impossible rather than merely unobserved.
+
+See docs/benchmarks/2026-12-summary-coverage/COUNCIL-BUDGET-28.md.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/watch/scripts"))
+
+from conftest import build_cut_clip  # noqa: E402
+from frames import extract_scene_or_uniform  # noqa: E402
+
+
+def _timestamps(frames: list[dict]) -> list[float]:
+    return [round(float(f["timestamp_seconds"]), 3) for f in frames]
+
+
+def test_output_cap_keeps_the_same_candidates_and_delivers_a_subset(tmp_path: Path):
+    clip = tmp_path / "cuts.mp4"
+    build_cut_clip(clip, n=20, seg=0.5)
+
+    full, full_meta = extract_scene_or_uniform(
+        clip, tmp_path / "full", fps=4.0, target_frames=20, max_frames=20,
+    )
+    capped, capped_meta = extract_scene_or_uniform(
+        clip, tmp_path / "capped", fps=4.0, target_frames=20, max_frames=20,
+        output_cap=5,
+    )
+
+    # Discovery is untouched: same engine, same candidate population, same dedup.
+    assert capped_meta["engine"] == full_meta["engine"]
+    assert capped_meta["candidate_count"] == full_meta["candidate_count"]
+    assert capped_meta["deduped_count"] == full_meta["deduped_count"]
+
+    # Delivery is smaller, and strictly a subset of what the uncapped run chose.
+    assert len(capped) <= 5
+    assert len(capped) < len(full)
+    assert set(_timestamps(capped)).issubset(set(_timestamps(full)))
+
+    # The cap spans the clip rather than truncating it.
+    assert _timestamps(capped)[0] == _timestamps(full)[0]
+
+
+def test_output_cap_none_is_todays_behavior(tmp_path: Path):
+    clip = tmp_path / "cuts.mp4"
+    build_cut_clip(clip, n=12, seg=0.4)
+
+    a, a_meta = extract_scene_or_uniform(
+        clip, tmp_path / "a", fps=4.0, target_frames=12, max_frames=12,
+    )
+    b, b_meta = extract_scene_or_uniform(
+        clip, tmp_path / "b", fps=4.0, target_frames=12, max_frames=12,
+        output_cap=None,
+    )
+    assert _timestamps(a) == _timestamps(b)
+    assert a_meta["selected_count"] == b_meta["selected_count"]
+
+
+def test_output_cap_above_the_selection_changes_nothing(tmp_path: Path):
+    """A cap larger than what the selector produced must not pad or reorder."""
+    clip = tmp_path / "cuts.mp4"
+    build_cut_clip(clip, n=12, seg=0.4)
+
+    plain, _ = extract_scene_or_uniform(
+        clip, tmp_path / "plain", fps=4.0, target_frames=12, max_frames=12,
+    )
+    wide, _ = extract_scene_or_uniform(
+        clip, tmp_path / "wide", fps=4.0, target_frames=12, max_frames=12,
+        output_cap=999,
+    )
+    assert _timestamps(plain) == _timestamps(wide)
+
+
+def test_output_cap_applies_on_the_static_uniform_path(tmp_path: Path):
+    """The uniform fallback must honor the cap too, and still span the clip.
+
+    This path is where the rejected budget change did its damage: it shrank
+    ``extract``'s own frame count, so the candidate grid itself got coarser.
+    Here extraction stays put and only the survivors are trimmed.
+    """
+    clip = tmp_path / "static.mp4"
+    from conftest import build_static_clip
+    build_static_clip(clip, duration=6.0)
+
+    full, full_meta = extract_scene_or_uniform(
+        clip, tmp_path / "ufull", fps=4.0, target_frames=24, max_frames=24, dedup=False,
+    )
+    capped, capped_meta = extract_scene_or_uniform(
+        clip, tmp_path / "ucap", fps=4.0, target_frames=24, max_frames=24, dedup=False,
+        output_cap=4,
+    )
+    assert full_meta["engine"] == "uniform" and capped_meta["engine"] == "uniform"
+    assert capped_meta["candidate_count"] == full_meta["candidate_count"]
+    assert len(capped) <= 4
+    assert set(_timestamps(capped)).issubset(set(_timestamps(full)))
