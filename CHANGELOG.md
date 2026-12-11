@@ -2,6 +2,38 @@
 
 All notable changes to `/watch` are documented here.
 
+## [1.8.2] — 2026-12-11
+
+### Added
+- **`--output-cap N` hands the reader fewer frames without changing which
+  moments are considered.** `--max-frames` was the only way to ask for a
+  smaller report, and it is not a delivery cap: it drives `auto_fps`, the v2
+  coverage floor (`floor_interval = max(30.0, duration / int(0.30 * budget))`),
+  the gap-fill allowance and uniform extraction, so lowering it moves the
+  candidate grid and a moment can stop being a candidate at all. Measured on a
+  59.8-minute talk, the same printed timestamp was a title card at one budget
+  and an IDE at another. `--output-cap` trims only the final selection, so the
+  delivered frames are a subset by timestamp of what an uncapped run chose.
+  Off by default; no default changed. Gated to full-video runs, leaving
+  `--start`/`--end` ranges and TikTok slideshows on their own budgets.
+  Measured saving on that talk: 20% of image tokens at `--output-cap 32` with
+  blind accuracy unchanged at 12/12, and a loss (9/12) at 28, which is why it
+  is opt-in rather than a new default. See
+  `docs/benchmarks/2026-12-summary-coverage/DELIVERY-CAP.md`.
+
+### Fixed
+- **`--output-cap` introduced frames the uncapped run never selected.** The
+  first implementation collapsed both limits into a single
+  `min(max_frames, output_cap)` sample. Even-sampling is not nested: over nine
+  survivors `n=5` gives `[0,2,4,6,8]` and `n=4` gives `[0,3,5,8]`, so the cap
+  was adding timestamps 3 and 5 rather than only removing frames, breaking the
+  one property it exists to guarantee. It now selects at `max_frames` first and
+  trims that list. This never reached a release: the flag landed after the
+  `v1.8.1` tag was cut. Reported externally, verified against the sampling
+  math, and covered by
+  `tests/test_output_cap.py::test_output_cap_is_a_subset_when_max_frames_also_binds`
+  plus a whole-grid arithmetic sweep.
+
 ## [1.8.1] — 2026-12-07
 
 ### Fixed

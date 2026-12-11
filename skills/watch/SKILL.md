@@ -4,7 +4,7 @@ description: Watch, analyze, summarize, or answer questions about a video — a 
 allowed-tools: Bash(python3 *), Bash(python *), Read, AskUserQuestion
 license: MIT
 metadata:
-  version: "1.8.1"
+  version: "1.8.2"
   homepage: https://abe238.github.io/claude-video-plus/
   repository: https://github.com/abe238/claude-video-plus
   author: abe238
