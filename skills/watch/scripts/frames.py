@@ -1085,9 +1085,14 @@ def extract_scene_or_uniform(
         else:
             deduped, n_dropped = scene_frames, 0
         cap = len(deduped) if max_frames is None else max_frames
-        if output_cap is not None:
-            cap = min(cap, output_cap)
-        selected = stamp_frame_names(_even_sample(deduped, cap))
+        selected = _even_sample(deduped, cap)
+        # Trim the SELECTION, never re-sample the candidates. Even-sampling is
+        # not nested: over nine survivors n=5 gives [0,2,4,6,8] and n=4 gives
+        # [0,3,5,8], so a single min(max_frames, output_cap) pass would hand
+        # back moments the uncapped run never chose. The cap must only remove.
+        if output_cap is not None and output_cap < len(selected):
+            selected = _even_sample(selected, output_cap)
+        selected = stamp_frame_names(selected)
         return selected, {
             "engine": "scene",
             "frame_engine": frame_engine,

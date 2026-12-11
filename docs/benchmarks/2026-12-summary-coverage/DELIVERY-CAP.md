@@ -7,6 +7,23 @@ considers.
 
 Shipped as `--output-cap N`, **off by default**. No default was changed.
 
+> **Bug found and fixed after publication (reported externally, 2026-12-10).**
+> The first implementation collapsed the two caps into one
+> `min(max_frames, output_cap)` sample. Even-sampling is not nested: over nine
+> survivors n=5 picks `[0,2,4,6,8]` and n=4 picks `[0,3,5,8]`, so the cap was
+> *introducing* timestamps 3 and 5 that the uncapped run never chose, breaking
+> the one property it exists to guarantee. Fixed by selecting at `max_frames`
+> first and then trimming that list. Covered by
+> `test_output_cap_is_a_subset_when_max_frames_also_binds`.
+>
+> Every test here passed against the broken code, and the reason is worth
+> recording: they all ran with `max_frames` above the candidate count, where
+> the uncapped arm keeps everything and any subset trivially passes. The
+> measurements below are unaffected for the same reason: each used the default
+> budget of 100 against 41 and 70 candidates, so `max_frames` never bound and
+> the reported selections really were subsets. A run combining
+> `--max-frames N` with `--output-cap M` would not have been.
+
 ## Bad news first
 
 - **A delivery cap of 28 on the 59.8-minute talk scores worse than the

@@ -56,6 +56,34 @@ def test_output_cap_keeps_the_same_candidates_and_delivers_a_subset(tmp_path: Pa
     assert _timestamps(capped)[0] == _timestamps(full)[0]
 
 
+def test_output_cap_is_a_subset_when_max_frames_also_binds(tmp_path: Path):
+    """The subset property must hold when BOTH caps bind, not just one.
+
+    Even-sampling is not nested: over nine survivors, n=5 picks [0,2,4,6,8] and
+    n=4 picks [0,3,5,8], so collapsing the two caps into a single
+    ``min(max_frames, output_cap)`` sample INTRODUCES timestamps 3 and 5 that
+    the uncapped run never chose. The delivery cap would then be adding
+    moments rather than only removing them, which is the one thing it exists
+    not to do. Reported against the first implementation, which had exactly
+    that bug; the earlier tests all ran with ``max_frames`` above the candidate
+    count, where the uncapped arm keeps everything and any subset passes.
+    """
+    clip = tmp_path / "cuts.mp4"
+    build_cut_clip(clip, n=24, seg=0.3)
+
+    full, _ = extract_scene_or_uniform(
+        clip, tmp_path / "full", fps=6.0, target_frames=24, max_frames=5, dedup=False,
+    )
+    capped, _ = extract_scene_or_uniform(
+        clip, tmp_path / "capped", fps=6.0, target_frames=24, max_frames=5, dedup=False,
+        output_cap=4,
+    )
+    assert len(full) <= 5 and len(capped) <= 4
+    assert set(_timestamps(capped)).issubset(set(_timestamps(full))), (
+        f"capped {_timestamps(capped)} is not a subset of full {_timestamps(full)}"
+    )
+
+
 def test_output_cap_none_is_todays_behavior(tmp_path: Path):
     clip = tmp_path / "cuts.mp4"
     build_cut_clip(clip, n=12, seg=0.4)
