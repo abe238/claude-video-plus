@@ -90,6 +90,27 @@ image tokens. **Structural safety bought predictability, not accuracy**, and
 the eviction policy is now the open problem. See
 `2026-12-summary-coverage/DELIVERY-CAP.md`.
 
+## The decisive video, measured 2026-12-10
+
+The full 22-minute screencast the council named first, and that the YouTube
+rate limit had blocked. The subtitle endpoint still 429s, but the video
+endpoint serves and the skill's own on-device `yap` adapter supplies the
+transcript, so it was reachable all along.
+
+All three arms scored **7/10, identically, on the same claims**: the default
+63 frames, `--output-cap 32`, and the rejected `--max-frames 28`. Half the
+image tokens removed, 32% off the total, and not one verdict moved. The
+structural difference stays visible where it matters: the delivery cap leaves
+all 70 candidates intact, the budget leaves 55.
+
+Two things that measurement exposed, both accidental and both useful: the
+chapter-card titles **animate in**, so every arm including the uncapped one
+caught `#6` as a bare number with no title, and three independent graders
+reported that at 512 px the port digits never resolve, one writing that
+"upscaling added no information". On a screencast it is the frame size, not
+the frame count, that costs facts. See
+`2026-12-summary-coverage/FULL22-RESULTS.md`.
+
 ## The one lead worth taking next
 
 Resolution is content-dependent, and that is new:
