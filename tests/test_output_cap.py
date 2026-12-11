@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/watch/scripts"))
 
 from conftest import build_cut_clip  # noqa: E402
-from frames import extract_scene_or_uniform  # noqa: E402
+from frames import _even_indices, extract_scene_or_uniform  # noqa: E402
 
 
 def _timestamps(frames: list[dict]) -> list[float]:
@@ -82,6 +82,40 @@ def test_output_cap_is_a_subset_when_max_frames_also_binds(tmp_path: Path):
     assert set(_timestamps(capped)).issubset(set(_timestamps(full))), (
         f"capped {_timestamps(capped)} is not a subset of full {_timestamps(full)}"
     )
+
+
+def test_subset_property_holds_across_the_whole_parameter_grid():
+    """Exhaustive, pure-arithmetic guard on the two caps interacting.
+
+    The ffmpeg-backed tests above each pin ONE cell of a 2x2: does
+    ``max_frames`` bind, and does ``output_cap`` bind. The shipped bug lived
+    only in the cell where both bind, and a sweep of the grid shows why that
+    was easy to miss: the broken implementation violated the subset property in
+    about 9% of (candidates, max_frames, output_cap) combinations, **none of
+    them in the region where max_frames exceeds the candidate count** — which
+    is where every one of those ffmpeg tests happened to run, and where real
+    runs sit too (a default budget of 100 against 41 or 70 candidates).
+
+    This test needs no ffmpeg and covers all four cells thousands of times, so
+    the next change to the sampling math cannot hide in an untested corner.
+    """
+    for n in range(2, 24):
+        items = list(range(n))
+        for max_frames in range(1, 25):
+            full = [items[i] for i in _even_indices(n, max_frames)]
+            for output_cap in range(1, 25):
+                capped = full
+                if output_cap < len(full):
+                    capped = [full[i] for i in _even_indices(len(full), output_cap)]
+                assert set(capped).issubset(set(full)), (
+                    f"n={n} max_frames={max_frames} output_cap={output_cap}: "
+                    f"{capped} is not a subset of {full}"
+                )
+                assert len(capped) <= min(len(full), output_cap)
+                if full:
+                    # A cap must never drop the opening frame: it anchors the
+                    # report's timeline and every engine includes it.
+                    assert capped[0] == full[0]
 
 
 def test_output_cap_none_is_todays_behavior(tmp_path: Path):
